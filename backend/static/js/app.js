@@ -6,6 +6,10 @@ function getToken() {
   return localStorage.getItem("access_token");
 }
 
+function getRefreshToken() {
+  return localStorage.getItem("refresh_token");
+}
+
 function setTokens(access, refresh) {
   localStorage.setItem("access_token", access);
   localStorage.setItem("refresh_token", refresh);
@@ -16,12 +20,57 @@ function clearTokens() {
   localStorage.removeItem("refresh_token");
 }
 
+let isRefreshing = false;
+let refreshPromise = null;
+
+async function refreshAccessToken() {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) {
+    clearTokens();
+    throw new Error("No refresh token available");
+  }
+
+  // Prevent multiple simultaneous refresh attempts
+  if (isRefreshing) {
+    return refreshPromise;
+  }
+
+  isRefreshing = true;
+  refreshPromise = (async () => {
+    try {
+      const response = await fetch(`${API}/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+        credentials: "include",
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.detail || "Token refresh failed");
+      }
+      const data = await response.json();
+      setTokens(data.access_token, data.refresh_token);
+      return data.access_token;
+    } catch (err) {
+      clearTokens();
+      throw err;
+    } finally {
+      isRefreshing = false;
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
+
 /* Fetch wrapper.
  *
  * IMPORTANT: Content-Type is only set for JSON bodies. Passing a FormData body
  * (file upload) must let the browser set multipart/form-data itself, including
  * the boundary. Forcing application/json on FormData produces a request the
  * server cannot parse - 400 with an unhelpful message.
+ *
+ * Automatically refreshes access token on 401 Unauthorized.
  */
 async function apiFetch(path, options = {}) {
   const { raw, headers: customHeaders, body, ...rest } = options;
@@ -36,6 +85,27 @@ async function apiFetch(path, options = {}) {
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
   const response = await fetch(`${API}${path}`, Object.assign({}, rest, { body, headers, credentials: "include" }));
+  
+  // If token expired, try to refresh and retry once
+  if (response.status === 401) {
+    try {
+      const newToken = await refreshAccessToken();
+      headers["Authorization"] = `Bearer ${newToken}`;
+      const retryResponse = await fetch(`${API}${path}`, Object.assign({}, rest, { body, headers, credentials: "include" }));
+      return handleResponse(retryResponse);
+    } catch (refreshErr) {
+      // Refresh failed, redirect to login
+      if (window.location.pathname !== "/login" && window.location.pathname !== "/register") {
+        window.location.href = "/login";
+      }
+      throw refreshErr;
+    }
+  }
+
+  return handleResponse(response);
+}
+
+async function handleResponse(response) {
   let data = null;
   try {
     data = await response.json();
