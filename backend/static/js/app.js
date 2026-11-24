@@ -675,6 +675,9 @@ if (detailBox) {
       updateActionButtons();
       filterStatusOptions();
       updateStatusRemark();
+      updateQuickActionButtons(c);
+      // Show main content
+      document.getElementById("detail-main").style.display = "flex";
     } catch (err) {
       detailBox.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`;
     }
@@ -1005,4 +1008,130 @@ if (detailBox) {
       }
     });
   }
+
+  /* ---- Quick action buttons (admin/staff) ---- */
+  const assignSelfBtn = document.getElementById("btn-assign-self");
+  const unassignBtn = document.getElementById("btn-unassign");
+  const changeDeptBtn = document.getElementById("btn-change-dept");
+  const resolveBtn = document.getElementById("btn-resolve");
+  const reopenBtn = document.getElementById("btn-reopen");
+
+  async function refreshComplaint() {
+    try {
+      const c = await apiFetch(`/complaints/${id}`);
+      currentStatusId = c.status_id;
+      currentPriorityId = c.priority_id;
+      currentCategoryId = c.category_id;
+      currentDeptId = c.dept_id;
+      if (statusSelect) statusSelect.value = c.status_id || "";
+      if (prioritySelect) prioritySelect.value = c.priority_id || "";
+      if (categorySelect) categorySelect.value = c.category_id || "";
+      if (deptSelect) deptSelect.value = c.dept_id || "";
+      updateActionButtons();
+      filterStatusOptions();
+      updateStatusRemark();
+      loadAttachments();
+      const t = await apiFetch(`/complaints/${id}/timeline`);
+      renderTimeline(t.events || []);
+      updateQuickActionButtons(c);
+    } catch (err) {
+      console.error("Failed to refresh complaint:", err);
+    }
+  }
+
+  function updateQuickActionButtons(c) {
+    const user = window.currentUser;
+    if (!user || (user.role !== "STAFF" && user.role !== "ADMIN")) {
+      [assignSelfBtn, unassignBtn, changeDeptBtn, resolveBtn, reopenBtn].forEach(b => { if (b) b.style.display = "none"; });
+      return;
+    }
+
+    const isAssigned = !!c.assigned_to;
+    const isResolved = ["RESOLVED", "CLOSED"].includes(c.status_code);
+    const isRejected = c.status_code === "REJECTED";
+
+    // Assign to me - show if not assigned
+    if (assignSelfBtn) assignSelfBtn.style.display = isAssigned ? "none" : "inline-flex";
+    // Unassign - show if assigned
+    if (unassignBtn) unassignBtn.style.display = isAssigned ? "inline-flex" : "none";
+    // Change department - admin only
+    if (changeDeptBtn) changeDeptBtn.style.display = user.role === "ADMIN" ? "inline-flex" : "none";
+    // Resolve - show if not resolved/closed/rejected
+    if (resolveBtn) resolveBtn.style.display = (isResolved || isRejected) ? "none" : "inline-flex";
+    // Reopen - show if resolved/closed (admin only)
+    if (reopenBtn) reopenBtn.style.display = (user.role === "ADMIN" && isResolved) ? "inline-flex" : "none";
+  }
+
+  if (assignSelfBtn) {
+    assignSelfBtn.addEventListener("click", async () => {
+      try {
+        await apiFetch(`/complaints/${id}/assign`, { method: "POST", body: JSON.stringify({}) });
+        await refreshComplaint();
+      } catch (err) { alert(err.message); }
+    });
+  }
+
+  if (unassignBtn) {
+    unassignBtn.addEventListener("click", async () => {
+      if (!confirm("Unassign this complaint?")) return;
+      try {
+        // Need to find current assignment and unassign
+        const assignments = await apiFetch(`/complaints/${id}/assignments`);
+        if (assignments.items && assignments.items.length > 0) {
+          const currentAssignment = assignments.items.find(a => !a.unassigned_at);
+          if (currentAssignment) {
+            await apiFetch(`/complaints/${id}/assign/${currentAssignment.assignment_id}/unassign`, { method: "POST" });
+            await refreshComplaint();
+          }
+        }
+      } catch (err) { alert(err.message); }
+    });
+  }
+
+  if (changeDeptBtn) {
+    changeDeptBtn.addEventListener("click", async () => {
+      const deptId = prompt("Enter department ID to change to:");
+      if (!deptId) return;
+      try {
+        await apiFetch(`/complaints/${id}/department`, {
+          method: "POST",
+          body: JSON.stringify({ dept_id: parseInt(deptId), remark: "Changed via quick action" })
+        });
+        await refreshComplaint();
+      } catch (err) { alert(err.message); }
+    });
+  }
+
+  if (resolveBtn) {
+    resolveBtn.addEventListener("click", async () => {
+      const remark = prompt("Enter resolution remark (required):");
+      if (!remark) return;
+      try {
+        await apiFetch(`/complaints/${id}/status`, {
+          method: "POST",
+          body: JSON.stringify({ status_id: 5, remark }) // 5 = RESOLVED
+        });
+        await refreshComplaint();
+      } catch (err) { alert(err.message); }
+    });
+  }
+
+  if (reopenBtn) {
+    reopenBtn.addEventListener("click", async () => {
+      const remark = prompt("Enter reason for reopening (required):");
+      if (!remark) return;
+      try {
+        await apiFetch(`/complaints/${id}/status`, {
+          method: "POST",
+          body: JSON.stringify({ status_id: 8, remark }) // 8 = REOPENED
+        });
+        await refreshComplaint();
+      } catch (err) { alert(err.message); }
+    });
+  }
+
+  // Initialize quick action buttons after complaint loads
+  // This will be called from the main load function
+  window.updateQuickActionButtons = updateQuickActionButtons;
+  window.refreshComplaint = refreshComplaint;
 }
