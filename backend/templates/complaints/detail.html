@@ -8,7 +8,7 @@
     <div class="text-secondary small mt-1" id="detail-ticket"></div>
   </div>
   <a class="btn btn-outline-light" href="/complaints">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2 svg-icon">
       <path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>
     </svg>
     Back to list
@@ -17,112 +17,217 @@
 
 <div id="complaint-detail">
   <div class="text-center py-5">
-    <div class="spinner-border text-primary" role="status">
+    <div class="spinner spinner-lg text-primary mx-auto" role="status">
       <span class="visually-hidden">Loading&hellip;</span>
     </div>
     <p class="text-secondary small mt-3">Loading complaint&hellip;</p>
   </div>
 </div>
 
-<div class="card mt-4">
-  <div class="card-header d-flex justify-content-between align-items-center py-3 px-4">
-    <span class="fw-semibold" style="color: var(--text-primary); font-size: 1rem;">Actions</span>
-    <span class="text-muted small">Update complaint attributes</span>
-  </div>
-  <div class="card-body p-4">
-    <div class="row g-4">
-      <div class="col-12 col-md-6 col-lg-3">
-        <label class="form-label fw-medium mb-2" style="color: var(--text-primary);">Change Status</label>
-        <select class="form-select" id="status-select" disabled>
-          <option value="">Select status...</option>
-        </select>
-        <div class="form-text" id="status-hint"></div>
+<div class="row g-4 mt-4" id="detail-main" style="display: none;">
+  <div class="col-12 col-lg-8">
+    <div class="card mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Details</span>
+        <span class="text-muted small" id="detail-status-badge"></span>
       </div>
-      <div class="col-12 col-md-6 col-lg-3">
-        <label class="form-label fw-medium mb-2" style="color: var(--text-primary);">Change Priority</label>
-        <select class="form-select" id="priority-select" disabled>
-          <option value="">Select priority...</option>
-        </select>
-        <div class="form-text" id="priority-hint"></div>
-      </div>
-      <div class="col-12 col-md-6 col-lg-3">
-        <label class="form-label fw-medium mb-2" style="color: var(--text-primary);">Change Category</label>
-        <select class="form-select" id="category-select" disabled>
-          <option value="">Select category...</option>
-        </select>
-        <div class="form-text" id="category-hint"></div>
-      </div>
-      <div class="col-12 col-md-6 col-lg-3">
-        <label class="form-label fw-medium mb-2" style="color: var(--text-primary);">Change Department</label>
-        <select class="form-select" id="dept-select" disabled>
-          <option value="">Select department...</option>
-        </select>
-        <div class="form-text" id="dept-hint"></div>
-      </div>
-    </div>
-    <div class="row g-3 mt-3" id="status-remark-row" style="display: none;">
-      <div class="col-12">
-        <label class="form-label fw-medium" for="status-remark" style="color: var(--text-primary);">Remark <span class="text-danger">*</span></label>
-        <textarea class="form-control" id="status-remark" rows="3" placeholder="Enter reason for status change..."></textarea>
-        <div class="form-text" id="status-remark-hint"></div>
+      <div class="card-body">
+        <h4 class="mb-3" id="detail-subject"></h4>
+        <p class="mb-4" id="detail-description" style="white-space: pre-wrap;"></p>
+        
+        <dl class="row mb-0" id="detail-meta">
+          <dt class="col-sm-3">Category</dt>
+          <dd class="col-sm-9" id="detail-category"></dd>
+          <dt class="col-sm-3">Priority</dt>
+          <dd class="col-sm-9" id="detail-priority"></dd>
+          <dt class="col-sm-3">Department</dt>
+          <dd class="col-sm-9" id="detail-department"></dd>
+          <dt class="col-sm-3">Status</dt>
+          <dd class="col-sm-9" id="detail-status"></dd>
+          <dt class="col-sm-3">Submitted by</dt>
+          <dd class="col-sm-9" id="detail-reporter"></dd>
+          <dt class="col-sm-3">Assigned to</dt>
+          <dd class="col-sm-9" id="detail-assignee"></dd>
+          <dt class="col-sm-3">Location</dt>
+          <dd class="col-sm-9" id="detail-location"></dd>
+          <dt class="col-sm-3">Channel</dt>
+          <dd class="col-sm-9" id="detail-channel"></dd>
+          <dt class="col-sm-3">Created</dt>
+          <dd class="col-sm-9" id="detail-created"></dd>
+          <dt class="col-sm-3">Updated</dt>
+          <dd class="col-sm-9" id="detail-updated"></dd>
+        </dl>
       </div>
     </div>
-    <div class="d-flex flex-wrap gap-2 mt-4 pt-3 border-top" id="action-buttons" style="display: none; border-color: var(--border) !important;">
-      <button class="btn btn-primary" type="button" id="save-status-btn">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2">
-          <polyline points="20 6 9 17 4 12"/>
-        </svg>
-        Save Status
-      </button>
-      <button class="btn btn-secondary" type="button" id="save-priority-btn">Save Priority</button>
-      <button class="btn btn-secondary" type="button" id="save-category-btn">Save Category</button>
-      <button class="btn btn-secondary" type="button" id="save-dept-btn">Save Department</button>
-    </div>
-  </div>
-</div>
 
-<div class="card mt-3">
-  <div class="card-header">Photos</div>
-  <div class="card-body">
-    {# Photo upload (inline) #}
-    <label class="form-label d-block mb-2">Add photos <span class="text-muted fw-normal">(optional)</span></label>
-    <input type="file" id="photo-input-detail" accept="image/*" multiple hidden>
-    <div class="dropzone mb-3" id="dropzone-detail" role="button" tabindex="0" aria-label="Choose photos to attach">
-      <div class="fs-1 mb-1" aria-hidden="true">&#128247;</div>
-      <div class="fw-semibold">Tap to add photos</div>
-      <div class="small text-muted">Up to 3 images, 5 MB each. JPEG, PNG, WebP, GIF or HEIC.</div>
+    <div class="card mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center py-3 px-4">
+        <span class="fw-semibold" style="color: var(--text-primary); font-size: 1rem;">Actions</span>
+        <span class="text-muted small">Update complaint attributes</span>
+      </div>
+      <div class="card-body p-4">
+        <div class="row g-4">
+          <div class="col-12 col-md-6 col-lg-3">
+            <label class="form-label fw-medium mb-2" style="color: var(--text-primary);">Change Status</label>
+            <select class="form-select" id="status-select" disabled>
+              <option value="">Select status...</option>
+            </select>
+            <div class="form-text" id="status-hint"></div>
+          </div>
+          <div class="col-12 col-md-6 col-lg-3">
+            <label class="form-label fw-medium mb-2" style="color: var(--text-primary);">Change Priority</label>
+            <select class="form-select" id="priority-select" disabled>
+              <option value="">Select priority...</option>
+            </select>
+            <div class="form-text" id="priority-hint"></div>
+          </div>
+          <div class="col-12 col-md-6 col-lg-3">
+            <label class="form-label fw-medium mb-2" style="color: var(--text-primary);">Change Category</label>
+            <select class="form-select" id="category-select" disabled>
+              <option value="">Select category...</option>
+            </select>
+            <div class="form-text" id="category-hint"></div>
+          </div>
+          <div class="col-12 col-md-6 col-lg-3">
+            <label class="form-label fw-medium mb-2" style="color: var(--text-primary);">Change Department</label>
+            <select class="form-select" id="dept-select" disabled>
+              <option value="">Select department...</option>
+            </select>
+            <div class="form-text" id="dept-hint"></div>
+          </div>
+        </div>
+        <div class="row g-3 mt-3" id="status-remark-row" style="display: none;">
+          <div class="col-12">
+            <label class="form-label fw-medium" for="status-remark" style="color: var(--text-primary);">Remark <span class="text-danger">*</span></label>
+            <textarea class="form-control" id="status-remark" rows="3" placeholder="Enter reason for status change..."></textarea>
+            <div class="form-text" id="status-remark-hint"></div>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mt-4 pt-3 border-top" id="action-buttons" style="display: none; border-color: var(--border) !important;">
+          <button class="btn btn-primary" type="button" id="save-status-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2 svg-icon">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+            Save Status
+          </button>
+          <button class="btn btn-secondary" type="button" id="save-priority-btn">Save Priority</button>
+          <button class="btn btn-secondary" type="button" id="save-category-btn">Save Category</button>
+          <button class="btn btn-secondary" type="button" id="save-dept-btn">Save Department</button>
+        </div>
+      </div>
     </div>
-    <div class="preview-grid" id="preview-grid-detail"></div>
-    <div class="d-flex gap-2 mt-2" id="preview-actions" style="display: none;">
-      <button class="btn btn-primary" type="button" id="upload-photos-btn">Upload photos</button>
-      <button class="btn btn-secondary" type="button" id="clear-photos-btn">Clear</button>
+
+    <div class="card mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Photos</span>
+        <span class="badge bg-secondary" id="photo-count">0</span>
+      </div>
+      <div class="card-body">
+        {# Photo upload (inline) #}
+        <label class="form-label d-block mb-2">Add photos <span class="text-muted fw-normal">(optional)</span></label>
+        <input type="file" id="photo-input-detail" accept="image/*" multiple hidden>
+        <div class="dropzone mb-3" id="dropzone-detail" role="button" tabindex="0" aria-label="Choose photos to attach">
+          <div class="fs-1 mb-1" aria-hidden="true">&#128247;</div>
+          <div class="fw-semibold">Tap to add photos</div>
+          <div class="small text-muted">Up to 3 images, 5 MB each. JPEG, PNG, WebP, GIF or HEIC.</div>
+        </div>
+        <div class="preview-grid" id="preview-grid-detail"></div>
+        <div class="d-flex gap-2 mt-2" id="preview-actions" style="display: none;">
+          <button class="btn btn-primary" type="button" id="upload-photos-btn">Upload photos</button>
+          <button class="btn btn-secondary" type="button" id="clear-photos-btn">Clear</button>
+        </div>
+        <div id="attach-msg-detail" class="mt-2"></div>
+
+        {# Photo gallery #}
+        <hr class="my-3">
+        <div class="row g-3" id="attachments-grid"></div>
+        <div id="attachments-empty" class="text-secondary small d-none">No photos were attached to this complaint.</div>
+      </div>
     </div>
-    <div id="attach-msg-detail" class="mt-2"></div>
 
-    {# Photo gallery #}
-    <hr class="my-3">
-    <div class="row g-3" id="attachments-grid"></div>
-    <div id="attachments-empty" class="text-secondary small d-none">No photos were attached to this complaint.</div>
-  </div>
-</div>
+    <div class="card mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Activity</span>
+        <span class="badge bg-secondary" id="event-count">0</span>
+      </div>
+      <div class="card-body">
+        <div id="timeline"><p class="text-secondary">Loading&hellip;</p></div>
+      </div>
+    </div>
 
-<div class="card mt-3">
-  <div class="card-header d-flex justify-content-between align-items-center">
-    <span>Activity</span>
-    <span class="badge bg-secondary" id="event-count"></span>
+    <div class="card mb-4">
+      <div class="card-header">Add a comment</div>
+      <div class="card-body">
+        <form id="comment-form" class="d-flex flex-column flex-sm-row gap-2">
+          <input class="form-control" name="body" placeholder="Write a comment&hellip;" required>
+          <button class="btn btn-primary" type="submit">Post</button>
+        </form>
+      </div>
+    </div>
   </div>
-  <div class="card-body">
-    <div id="timeline"><p class="text-secondary">Loading&hellip;</p></div>
-  </div>
-</div>
 
-<div class="card mt-3">
-  <div class="card-header">Add a comment</div>
-  <div class="card-body">
-    <form id="comment-form" class="d-flex flex-column flex-sm-row gap-2">
-      <input class="form-control" name="body" placeholder="Write a comment&hellip;" required>
-      <button class="btn btn-primary" type="submit">Post</button>
-    </form>
+  <div class="col-12 col-lg-4">
+    <div class="card mb-4 card-accent-top">
+      <div class="card-header">
+        <span class="fw-semibold">Quick Actions</span>
+      </div>
+      <div class="card-body">
+        <div class="d-flex flex-column gap-2">
+          <button class="btn btn-primary" id="btn-assign-self" style="display: none;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2 svg-icon">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+              <circle cx="12" cy="7" r="4"/>
+            </svg>
+            Assign to me
+          </button>
+          <button class="btn btn-secondary" id="btn-unassign" style="display: none;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2 svg-icon">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+              <circle cx="8.5" cy="7" r="2.5"/>
+              <line x1="16" y1="3" x2="16" y2="21"/>
+            </svg>
+            Unassign
+          </button>
+          <button class="btn btn-accent" id="btn-change-dept" style="display: none;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2 svg-icon">
+              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+              <polyline points="9 22 9 12 15 12 15 22"/>
+            </svg>
+            Change Department
+          </button>
+          <button class="btn btn-success" id="btn-resolve" style="display: none;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2 svg-icon">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+            Mark Resolved
+          </button>
+          <button class="btn btn-warning" id="btn-reopen" style="display: none;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2 svg-icon">
+              <path d="M12 5v14M19 12H5"/>
+            </svg>
+            Reopen
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-header">
+        <span class="fw-semibold">Ticket Info</span>
+      </div>
+      <div class="card-body">
+        <dl class="row mb-0 small">
+          <dt class="col-5 text-muted">Ticket No</dt>
+          <dd class="col-7 fw-medium" id="sidebar-ticket"></dd>
+          <dt class="col-5 text-muted">Classification</dt>
+          <dd class="col-7" id="sidebar-classification"></dd>
+          <dt class="col-5 text-muted">Confidence</dt>
+          <dd class="col-7" id="sidebar-confidence"></dd>
+          <dt class="col-5 text-muted">SLA</dt>
+          <dd class="col-7" id="sidebar-sla"></dd>
+        </dl>
+      </div>
+    </div>
   </div>
 </div>
 {% endblock %}

@@ -9,14 +9,34 @@
   </div>
 </div>
 
-<div class="row g-2 g-md-3 mb-3" id="kpi-cards">
-  <div class="col-12" style="color: var(--text-secondary);">Loading&hellip;</div>
+<div class="row g-2 g-md-3 mb-4" id="kpi-cards">
+  <div class="col-12">
+    <div class="card-skeleton" style="height: 100px;"></div>
+  </div>
+  <div class="col-12">
+    <div class="card-skeleton" style="height: 100px;"></div>
+  </div>
+  <div class="col-12">
+    <div class="card-skeleton" style="height: 100px;"></div>
+  </div>
+  <div class="col-12">
+    <div class="card-skeleton" style="height: 100px;"></div>
+  </div>
+  <div class="col-12">
+    <div class="card-skeleton" style="height: 100px;"></div>
+  </div>
+  <div class="col-12">
+    <div class="card-skeleton" style="height: 100px;"></div>
+  </div>
 </div>
 
 <div class="row g-3">
   <div class="col-12 col-lg-6">
     <div class="card h-100">
-      <div class="card-header" style="color: var(--text-primary);">Complaints by category</div>
+      <div class="card-header d-flex justify-content-between align-items-center" style="color: var(--text-primary);">
+        <span>Complaints by category</span>
+        <button class="btn btn-ghost btn-sm" id="refresh-category">Refresh</button>
+      </div>
       <div class="card-body" style="color: var(--text-primary);">
         <div class="chart-wrap"><canvas id="chart-category"></canvas></div>
       </div>
@@ -25,7 +45,10 @@
 
   <div class="col-12 col-lg-6">
     <div class="card h-100">
-      <div class="card-header" style="color: var(--text-primary);">Complaints by status</div>
+      <div class="card-header d-flex justify-content-between align-items-center" style="color: var(--text-primary);">
+        <span>Complaints by status</span>
+        <button class="btn btn-ghost btn-sm" id="refresh-status">Refresh</button>
+      </div>
       <div class="card-body" style="color: var(--text-primary);">
         <div class="chart-wrap"><canvas id="chart-status"></canvas></div>
       </div>
@@ -34,7 +57,10 @@
 
   <div class="col-12 col-lg-6">
     <div class="card h-100">
-      <div class="card-header" style="color: var(--text-primary);">Complaints by priority</div>
+      <div class="card-header d-flex justify-content-between align-items-center" style="color: var(--text-primary);">
+        <span>Complaints by priority</span>
+        <button class="btn btn-ghost btn-sm" id="refresh-priority">Refresh</button>
+      </div>
       <div class="card-body" style="color: var(--text-primary);">
         <div class="chart-wrap"><canvas id="chart-priority"></canvas></div>
       </div>
@@ -43,7 +69,10 @@
 
   <div class="col-12 col-lg-6">
     <div class="card h-100">
-      <div class="card-header" style="color: var(--text-primary);">Load by department</div>
+      <div class="card-header d-flex justify-content-between align-items-center" style="color: var(--text-primary);">
+        <span>Load by department</span>
+        <button class="btn btn-ghost btn-sm" id="refresh-dept">Refresh</button>
+      </div>
       <div class="card-body" style="color: var(--text-primary);">
         <div class="chart-wrap"><canvas id="chart-department"></canvas></div>
       </div>
@@ -52,7 +81,10 @@
 
   <div class="col-12">
     <div class="card">
-      <div class="card-header" style="color: var(--text-primary);">Hybrid storage</div>
+      <div class="card-header d-flex justify-content-between align-items-center" style="color: var(--text-primary);">
+        <span>Hybrid storage</span>
+        <button class="btn btn-ghost btn-sm" id="refresh-hybrid">Refresh</button>
+      </div>
       <div class="card-body" style="color: var(--text-primary);">
         <div class="row g-3" id="hybrid-cards">
           <div class="col-12 small" style="color: var(--text-secondary);">Loading&hellip;</div>

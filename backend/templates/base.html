@@ -11,7 +11,7 @@
 <body class="d-flex flex-column min-vh-100">
 
 {% block navbar %}
-<nav class="navbar navbar-expand-lg sticky-top">
+<nav class="navbar navbar-expand-lg sticky-top" id="mainNavbar">
   <div class="container">
     <a class="navbar-brand" href="/">
       <span class="d-none d-sm-inline">Smart Campus</span><span class="d-sm-none">SCMS</span>
@@ -101,7 +101,36 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+  // Inject current user for navbar JS and other scripts
   window.currentUser = {{ user|tojson if user else 'null' }};
+
+  // Navbar scroll handler - using passive listener + requestAnimationFrame for performance
+  const navbar = document.getElementById('mainNavbar');
+  if (navbar) {
+    let ticking = false;
+    window.addEventListener('scroll', () => {
+      if (!ticking) {
+        window.requestAnimationFrame(() => {
+          if (window.scrollY > 20) {
+            navbar.classList.add('scrolled');
+          } else {
+            navbar.classList.remove('scrolled');
+          }
+          ticking = false;
+        });
+        ticking = true;
+      }
+    }, { passive: true });
+  }
+
+  // Prevent default dropdown close on click inside
+  document.querySelectorAll('.dropdown-menu').forEach(menu => {
+    menu.addEventListener('click', (e) => {
+      if (!e.target.closest('a, button')) {
+        e.stopPropagation();
+      }
+    });
+  });
 </script>
 {% block scripts %}{% endblock %}
 </body>

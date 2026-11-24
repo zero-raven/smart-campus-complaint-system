@@ -10,7 +10,10 @@
 </div>
 
 <form id="complaint-form" novalidate>
-  <div class="card mb-3">
+  <div class="card mb-4">
+    <div class="card-header">
+      <span class="fw-semibold">Complaint details</span>
+    </div>
     <div class="card-body">
       <div class="mb-3">
         <label class="form-label" for="subject">Subject</label>
@@ -52,10 +55,12 @@
   </div>
 
   {# Photos are optional. Stored in MongoDB GridFS, never processed. #}
-  <div class="card mb-3">
+  <div class="card mb-4">
+    <div class="card-header">
+      <span class="fw-semibold">Photos</span>
+      <span class="text-muted small">(optional)</span>
+    </div>
     <div class="card-body">
-      <label class="form-label d-block">Photos <span class="text-muted fw-normal">(optional)</span></label>
-
       <input type="file" id="photo-input" accept="image/*" multiple hidden>
 
       <div class="dropzone" id="dropzone" role="button" tabindex="0"
@@ -73,7 +78,10 @@
   </div>
 
   <div class="d-flex flex-wrap gap-2 mb-4">
-    <button class="btn btn-primary" type="submit" id="submit-btn">Submit complaint</button>
+    <button class="btn btn-primary" type="submit" id="submit-btn">
+      <span class="btn-text">Submit complaint</span>
+      <span class="btn-loading d-none"><span class="spinner spinner-sm"></span></span>
+    </button>
     <a class="btn btn-secondary" href="/complaints">Cancel</a>
   </div>
 </form>

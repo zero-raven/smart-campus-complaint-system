@@ -8,7 +8,7 @@
     <p class="text-secondary small mb-0 mt-1" id="list-subtitle">Loading&hellip;</p>
   </div>
   <a class="btn btn-primary" href="/complaints/new">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2"><path d="M12 5v14M5 12h14"/></svg>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2 svg-icon"><path d="M12 5v14M5 12h14"/></svg>
     New complaint
   </a>
 </div>
@@ -25,13 +25,22 @@
       <select class="form-select" id="filter-status" style="max-width: 200px;">
         <option value="">All statuses</option>
       </select>
+      <select class="form-select" id="filter-priority" style="max-width: 180px;">
+        <option value="">All priorities</option>
+      </select>
+      <select class="form-select" id="filter-category" style="max-width: 180px;">
+        <option value="">All categories</option>
+      </select>
+      <select class="form-select" id="filter-dept" style="max-width: 180px;">
+        <option value="">All departments</option>
+      </select>
     </div>
   </div>
 </div>
 
 <div id="complaints-container">
   <div class="text-center py-5">
-    <div class="spinner-border text-primary" role="status">
+    <div class="spinner spinner-lg text-primary mx-auto" role="status">
       <span class="visually-hidden">Loading&hellip;</span>
     </div>
     <p class="text-secondary small mt-3">Loading complaints&hellip;</p>
@@ -50,6 +59,8 @@
   margin-bottom: var(--space-3);
   transition: border-color var(--duration-normal) var(--ease), box-shadow var(--duration-normal) var(--ease), transform var(--duration-normal) var(--ease);
   cursor: pointer;
+  animation: fadeUp 0.4s var(--ease) forwards;
+  opacity: 0;
 }
 .complaint-card:hover {
   border-color: var(--border-strong);
@@ -96,6 +107,10 @@
   gap: var(--space-2);
   flex-shrink: 0;
 }
+.complaint-card .badge {
+  font-size: 0.65rem;
+  padding: var(--space-1) var(--space-2);
+}
 @media (max-width: 768px) {
   .complaint-card-header {
     flex-direction: column;
@@ -105,5 +120,35 @@
     justify-content: flex-end;
   }
 }
+
+/* Empty state */
+#complaints-container .empty-state {
+  padding: var(--space-10) var(--space-4);
+}
+#complaints-container .empty-state-icon {
+  font-size: 4rem;
+  opacity: 0.3;
+  margin-bottom: var(--space-4);
+}
+
+/* Skeleton loading */
+.complaint-skeleton {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  margin-bottom: var(--space-3);
+}
+.complaint-skeleton .skeleton-line {
+  height: 1rem;
+  background: linear-gradient(90deg, var(--surface-1) 25%, var(--surface-2) 50%, var(--surface-1) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: var(--radius-sm);
+  margin-bottom: var(--space-2);
+}
+.complaint-skeleton .skeleton-line.short { width: 40%; }
+.complaint-skeleton .skeleton-line.medium { width: 60%; }
+.complaint-skeleton .skeleton-line.long { width: 80%; }
 </style>
 {% endblock %}
