@@ -8,7 +8,7 @@
 
 | Layer | Technology | Role |
 |-------|------------|------|
-| **Relational (System of Record)** | PostgreSQL 16+ | All transactional, integrity-constrained data. 22 tables, 41 FKs, 3NF. |
+| **Relational (System of Record)** | PostgreSQL 16+ | All transactional, integrity-constrained data. 23 tables, 43 FKs, BCNF. |
 | **Document (Event Store)** | MongoDB 8+ (GridFS for blobs) | Append-only activity timeline, ML inference logs, full-text search projections. |
 | **Hybrid Join** | Application layer (service) | Joined on `complaint_id` — never cross-database SQL. |
 
@@ -22,34 +22,34 @@
 
 | Table | PK | Attributes | Notes |
 |-------|----|------------|-------|
-| **department** | `dept_id` (SERIAL) | `dept_code` UK, `dept_name`, `office_email` UK, `office_phone`, `campus_zone`, `is_active`, `created_at` | Owning organizational unit. |
-| **category** | `category_id` (SERIAL) | `category_code` UK (ML label), `category_name`, `description`, `icon`, `is_active` | Complaint classification. |
-| **priority** | `priority_id` (SERIAL) | `priority_code` UK, `priority_name`, `priority_rank` UK (1–4), `sla_hours` (>0), `description` | Rank = ordering key; SLA drives dashboard. |
-| **complaint_status** | `status_id` (SERIAL) | `status_code` UK, `status_name`, `description`, `is_terminal`, `sort_order` | Controlled vocabulary, not code enum. |
+| **department** | `dept_id` (SERIAL) | `dept_code` UK, `dept_name` UK, `office_email` UK, `office_phone`, `campus_zone`, `is_active`, `created_at` | Owning organizational unit. |
+| **category** | `category_id` (SERIAL) | `category_code` UK (ML label), `category_name` UK, `description`, `icon`, `is_active` | Complaint classification. |
+| **priority** | `priority_id` (SERIAL) | `priority_code` UK, `priority_name` UK, `priority_rank` UK (1–4), `sla_hours` (>0), `description` | Rank = ordering key; SLA drives dashboard. |
+| **complaint_status** | `status_id` (SERIAL) | `status_code` UK, `status_name` UK, `description`, `is_terminal`, `sort_order` | Controlled vocabulary, not code enum. |
 | **allowed_transition** | (`status_id`, `next_status_id`) | `required_role` (STUDENT/STAFF/ADMIN/VIEWER), `requires_remark` BOOL | State machine as data. Self-referencing M:N on `complaint_status`. |
 
 ### 2.2 Identity & People
 
 | Table | PK | Attributes | Relations |
 |-------|----|------------|-----------|
-| **app_user** | `user_id` (SERIAL) | `username` UK, `email` UK, `password_hash`, `full_name`, `role` ∈ {STUDENT,STAFF,ADMIN,VIEWER}, `dept_id` FK→department (NULL), `usn` UK, `phone`, `semester`, `section_name`, `hostel_name`, `is_active`, `last_login_at`, `created_at` | **1:0..1** `staff` (subtype). **1:* `complaint.reported_by`** (author). **1:* `status_history.changed_by`**. **1:* `assignment.assigned_by`**. **1:* `escalation.escalated_by`**. **1:* `attachment.uploaded_by`**. **1:* `notification.user_id`**. **1:* `feedback.user_id`**. **1:* `audit_log.actor_id`**. **1:* `triage_rule.created_by`**. |
+| **app_user** | `user_id` (SERIAL) | `username` UK, `email` UK, `password_hash`, `full_name`, `role` ∈ {STUDENT,STAFF,ADMIN,VIEWER}, `usn` UK, `phone`, `semester`, `section_name`, `hostel_building_id` FK→campus_building (NULL), `is_active`, `last_login_at`, `created_at` | **1:0..1** `staff` (subtype). **1:* `complaint.reported_by`** (author). **1:* `status_history.changed_by`**. **1:* `assignment.assigned_by`**. **1:* `escalation.escalated_by`**. **1:* `attachment.uploaded_by`**. **1:* `notification.user_id`**. **1:* `feedback.user_id`**. **1:* `audit_log.actor_id`**. **1:* `triage_rule.created_by`**. |
 | **staff** | `staff_id` (SERIAL) | `user_id` UK FK→app_user (CASCADE), `dept_id` FK→department (NOT NULL), `designation`, `max_open_complaints` (>0), `is_active`, `joined_on` | **1:* `complaint.assigned_to`** (resolver). **1:* `assignment.staff_id`** (history). |
 
-**Subtype pattern**: `staff` is a 1:0..1 extension of `app_user` where `role = 'STAFF'`. No parallel login table — single identity.
+**Subtype pattern**: `staff` is a 1:0..1 extension of `app_user` where `role = 'STAFF'`. No parallel login table — single identity. Department and active flag live only in `staff`, not in `app_user`. Student profile fields (`usn`, `semester`, `section_name`, `hostel_building_id`) are NULL for non-students.
 
 ### 2.3 NLP / Rule Engine Configuration
 
 | Table | PK | Attributes | Relations |
 |-------|----|------------|-----------|
-| **ml_model** | `model_id` (SERIAL) | `version` UK, `algorithm`, `accuracy`, `macro_precision`, `macro_recall`, `macro_f1`, `train_samples`, `test_samples`, `vocab_size`, `trained_at`, `is_active` (partial unique index), `artifact_path` | **1:* `complaint.model_id`** (which model classified). |
+| **ml_model** | `model_id` (SERIAL) | `version` UK, `algorithm`, `accuracy`, `macro_precision`, `macro_recall`, `macro_f1`, `train_samples`, `test_samples`, `vocab_size`, `trained_at`, `is_active` (partial unique index), `artifact_path` UK | **1:* `complaint.model_id`** (which model classified). |
 | **triage_rule** | `rule_id` (SERIAL) | `rule_type` ∈ {CATEGORY_DEFAULT, DEPARTMENT_DEFAULT, PRIORITY_OVERRIDE, KEYWORD}, `category_id` FK→category (NULL), `dept_id` FK→department (NULL), `keyword`, `priority_id` FK→priority (NULL), `match_weight`, `is_active`, `created_by` FK→app_user, `created_at` | **Scoped by exactly one**: `category_id` XOR `dept_id` NOT NULL (CHECK). **KEYWORD** rules require `keyword` + `category_id`. |
 
 ### 2.4 Physical Campus Assets
 
 | Table | PK | Attributes | Relations |
 |-------|----|------------|-----------|
-| **campus_building** | `building_id` (SERIAL) | `building_code` UK, `building_name`, `building_type` ∈ {ACADEMIC,HOSTEL,ADMIN,LAB,SPORTS,MESS,OTHER}, `floors` (>0), `dept_id` FK→department (NULL), `is_active` | **1:* `campus_location.building_id`** (CASCADE). |
-| **campus_location** | `location_id` (SERIAL) | `building_id` FK→campus_building (NOT NULL, CASCADE), `location_type` ∈ {ROOM,LAB,CORRIDOR,WASHROOM,STAIRCASE,COMMON,OTHER}, `floor_no`, `room_number`, `landmark` | **1:* `complaint.location_id`** (SET NULL). Normalized out of free-text. |
+| **campus_building** | `building_id` (SERIAL) | `building_code` UK, `building_name` UK, `building_type` ∈ {ACADEMIC,HOSTEL,ADMIN,LAB,SPORTS,MESS,OTHER}, `floors` (>0), `dept_id` FK→department (NULL), `is_active` | **1:* `campus_location.building_id`** (CASCADE). |
+| **campus_location** | `location_id` (SERIAL) | `building_id` FK→campus_building (NOT NULL, CASCADE), `location_type` ∈ {ROOM,LAB,CORRIDOR,WASHROOM,STAIRCASE,COMMON,OTHER}, `floor_no`, `room_number`, `landmark` | **1:* `complaint.location_id`** (SET NULL). Natural key: (`building_id`, `floor_no`, `room_number`) UK. Normalized out of free-text. |
 
 ### 2.5 Complaint Aggregate (Core Transactional Entity)
 
@@ -59,7 +59,7 @@
 | **status_history** | `history_id` (BIGSERIAL) | `complaint_id` FK→complaint (CASCADE), `old_status_id` FK→complaint_status (SET NULL), `new_status_id` FK→complaint_status (RESTRICT), `changed_by` FK→app_user (RESTRICT), `remarks`, `changed_at` | **1:* `complaint`** append-only audit trail. |
 | **assignment** | `assignment_id` (BIGSERIAL) | `complaint_id` FK→complaint (CASCADE), `staff_id` FK→staff (RESTRICT), `assigned_by` FK→app_user (RESTRICT), `assigned_at`, `unassigned_at`, `reason` | **1:* `complaint`**. Episode window enforced: `unassigned_at >= assigned_at`. |
 | **complaint_escalation** | `escalation_id` (BIGSERIAL) | `complaint_id` FK→complaint (CASCADE), `escalated_from` FK→department (SET NULL), `escalated_to` FK→department (RESTRICT), `escalated_by` FK→app_user (RESTRICT), `reason` (NOT NULL), `escalated_at` | **1:* `complaint`**. Inter-department reroute. |
-| **attachment** | `attachment_id` (BIGSERIAL) | `complaint_id` FK→complaint (CASCADE), `file_name`, `content_type`, `file_size` (≥0), `storage_ref` (gridfs:<ObjectId>), `uploaded_by` FK→app_user (RESTRICT), `uploaded_at` | **1:* `complaint`**. Metadata only; bytes in MongoDB GridFS. |
+| **attachment** | `attachment_id` (BIGSERIAL) | `complaint_id` FK→complaint (CASCADE), `file_name`, `content_type`, `file_size` (≥0), `storage_ref` UK (gridfs:<ObjectId>), `uploaded_by` FK→app_user (RESTRICT), `uploaded_at` | **1:* `complaint`**. Metadata only; bytes in MongoDB GridFS. |
 | **complaint_tag** | `tag_id` (SERIAL) | `tag_name` UK, `tag_type` ∈ {MANUAL,AUTO,SYSTEM}, `description` | M:N via `complaint_tag_map`. |
 | **complaint_tag_map** | (`complaint_id`, `tag_id`) | `tagged_by` FK→app_user (SET NULL), `tagged_at` | Junction table. |
 | **notification** | `notification_id` (BIGSERIAL) | `complaint_id` FK→complaint (CASCADE), `user_id` FK→app_user (CASCADE), `channel` ∈ {IN_APP,EMAIL,SMS}, `category` ∈ {GENERAL,STATUS_CHANGE,ASSIGNMENT,SLA_WARNING,ESCALATION}, `title`, `body`, `is_read`, `created_at` | **1:* `complaint`**. **1:* `app_user`** (recipient). |
@@ -71,7 +71,7 @@
 
 | Table | PK | Attributes | Purpose |
 |-------|----|------------|---------|
-| **outbox** | `outbox_id` (BIGSERIAL) | `aggregate` (default 'complaint'), `complaint_id` FK→complaint (CASCADE), `event_type`, `payload` JSONB, `attempts`, `last_error`, `published`, `created_at`, `published_at` | Written in same PG transaction as mutation. Relay publishes to MongoDB. Index on `published=FALSE` for polling. |
+| **outbox** | `outbox_id` (BIGSERIAL) | `aggregate` (default 'complaint'), `complaint_id` FK→complaint (CASCADE), `event_type`, `payload` JSONB, `attempts`, `last_error`, `created_at`, `published_at` | Written in same PG transaction as mutation. Relay publishes to MongoDB. Index on `published_at IS NULL` for polling. `published = published_at IS NOT NULL` (derived, not stored). |
 
 ---
 
@@ -117,7 +117,7 @@ complaint_status * ── *   complaint_status        (via allowed_transition �
 ```
 
 **Two relationships of architectural significance**:
-1. `app_user 1──0..1 staff` — Staff is a **subtype**, not a parallel identity. Avoids duplicated auth columns and split authorship.
+1. `app_user 1──0..1 staff` — Staff is a **subtype**, not a parallel identity. Avoids duplicated auth columns and split authorship. Department and active flag live only in `staff`.
 2. `complaint_status *──* complaint_status` via `allowed_transition` — Status machine is **data, not code**. Transitions, required roles, remark rules are editable rows.
 
 ---
@@ -136,12 +136,19 @@ complaint_status * ── *   complaint_status        (via allowed_transition �
 
 ---
 
-## 6. Normalization Evidence (3NF)
+## 6. Normalization Evidence (BCNF)
 
-- **1NF**: All columns atomic; every table has a single-column surrogate PK.
-- **2NF**: No partial dependencies — all PKs are single-column surrogates.
-- **3NF**: No transitive dependencies. Every descriptive attribute lives in exactly one lookup table (`department`, `category`, `priority`, `complaint_status`, `app_user`). `complaint` holds only FKs.
-- **Verification**: `scripts/normalize_check.py` analyses 43 FKs across 23 tables → 253 checks, 0 failures.
+- **1NF**: All columns atomic; every table has a primary key (single-column surrogate for most, composite for genuine M:N: `allowed_transition`, `complaint_tag_map`, and natural key for `feedback`).
+- **2NF**: No partial dependencies. The three composite-key relations (`allowed_transition`, `complaint_tag_map`, `feedback`) have all non-key columns depending on the whole key.
+- **3NF**: No transitive dependencies. Every descriptive attribute lives in exactly one lookup table (`department`, `category`, `priority`, `complaint_status`, `app_user`, `campus_building`). `complaint` holds only FKs for lookup data (not `subject`, `description`, classification fields).
+- **BCNF**: All 23 relations are in BCNF. No relation has overlapping candidate keys. Verified by `nf_check.py` with declared keys plus assumed business dependencies (name uniqueness, natural key for `campus_location`, derived column in `outbox`).
+- **Verification**: `scripts/normalize_check.py` analyses 43 FKs across 23 tables → 253 referential checks, 0 failures (FK→PK coverage). For functional dependency analysis, use `nf_check.py` (see Appendix).
+- **Fixes applied**: 
+  - F1: `outbox.published` dropped (derived from `published_at`).
+  - F2: `campus_location` natural key enforced via UNIQUE INDEX.
+  - F3: Seven UNIQUE constraints added for assumed name/reference uniqueness.
+  - F4: Staff department and active flag live only in `staff`, removed from `app_user`.
+  - F5: `app_user.hostel_name` replaced with `hostel_building_id` FK to `campus_building`.
 
 ---
 
@@ -232,7 +239,8 @@ complaint_status * ── *   complaint_status        (via allowed_transition �
 |------|---------|
 | `database/schema.sql` | Authoritative DDL (this document's source). |
 | `docs/erd.md` + `docs/erd.mmd` | ER diagram + reading guide. |
-| `scripts/normalize_check.py` | 3NF verification (FK→PK coverage). |
+| `scripts/normalize_check.py` | FK→PK coverage check (referential integrity, not 3NF proof). |
+| `nf_check.py` | Functional dependency analysis (1NF→BCNF) with assumed business dependencies. |
 | `backend/repositories/event_repository.py` | MongoDB event vocabulary + CRUD. |
 | `backend/core/mongo.py` | MongoDB client, collections, indexes. |
 | `backend/services/attachment_service.py` | GridFS storage + EXIF orientation fix. |
@@ -254,6 +262,21 @@ complaint_status * ── *   complaint_status        (via allowed_transition �
 
 ---
 
-**Generated**: 2026-11-12  
-**Schema version**: `database/schema.sql` (23 tables, 41 FKs)  
-**Verification**: `scripts/verify.sh` → PASS (tests, 3NF, drift, slopscan)
+## Appendix: Normalization Verification (nf_check.py)
+
+A standalone Python script `nf_check.py` verifies 1NF→BCNF by attribute closure. It encodes all 23 relations with declared keys and assumed business dependencies (name uniqueness, natural key for `campus_location`, derived column in `outbox`).
+
+| Run | Pass 2NF | Pass 3NF | Pass BCNF | Failing relations |
+| --- | --- | --- | --- | --- |
+| Declared keys only | 23 | 23 | 23 | None (vacuous — only key dependencies) |
+| + Assumed dependencies, schema as documented | 23 | 21 | 21 | `campus_location`, `outbox` |
+| + Assumed dependencies, after F1–F5 | 23 | 23 | 23 | **None** |
+
+The key search covers keys up to 3 columns. Every declared key has 1–2 columns. The per-relation table lists the candidate keys the run found.
+
+---
+
+**Generated**: 2026-11-26  
+**Schema version**: `database/schema.sql` (23 tables, 43 FKs)  
+**Verification**: `scripts/verify.sh` → PASS (tests, 3NF, drift, slopscan)  
+**BCNF proof**: `python3 nf_check.py` → all 23 relations pass

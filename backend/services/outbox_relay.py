@@ -85,7 +85,7 @@ def publish_pending_for_complaint(mongo_db, complaint_id: int) -> bool:
             select(Outbox)
             .where(
                 Outbox.complaint_id == complaint_id,
-                Outbox.published.is_(False),
+                Outbox.published_at.is_(None),
             )
             .order_by(Outbox.outbox_id)
         ).scalars().all()
@@ -93,7 +93,6 @@ def publish_pending_for_complaint(mongo_db, complaint_id: int) -> bool:
         for row in rows:
             event = _decode_payload(row.payload)
             if _insert_event(mongo_db, event):
-                row.published = True
                 row.published_at = datetime.now(timezone.utc)
                 row.attempts = (row.attempts or 0) + 1
                 row.last_error = None
@@ -111,7 +110,7 @@ def publish_pending_for_complaint(mongo_db, complaint_id: int) -> bool:
             select(func.count())
             .select_from(Outbox)
             .where(
-                Outbox.complaint_id == complaint_id, Outbox.published.is_(False)
+                Outbox.complaint_id == complaint_id, Outbox.published_at.is_(None)
             )
         ).scalar_one()
     return remaining > 0
@@ -122,7 +121,7 @@ def relay_once(db: Session, mongo_db) -> int:
     rows = db.execute(
         select(Outbox)
         .where(
-            Outbox.published.is_(False),
+            Outbox.published_at.is_(None),
             Outbox.attempts < _settings.outbox_max_attempts,
         )
         .order_by(Outbox.outbox_id)
@@ -133,7 +132,6 @@ def relay_once(db: Session, mongo_db) -> int:
     for row in rows:
         event = _decode_payload(row.payload)
         if _insert_event(mongo_db, event):
-            row.published = True
             row.published_at = datetime.now(timezone.utc)
             row.attempts = (row.attempts or 0) + 1
             row.last_error = None
@@ -165,7 +163,7 @@ def pending_count(db: Session) -> int:
     return db.execute(
         select(func.count())
         .select_from(Outbox)
-        .where(Outbox.published.is_(False))
+        .where(Outbox.published_at.is_(None))
     ).scalar_one()
 
 

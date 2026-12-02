@@ -53,6 +53,16 @@ def login(payload: LoginRequest, response: Response, db: Session = Depends(get_d
         max_age=_settings.access_token_expire_minutes * 60,
         path="/",
     )
+    # Set refresh token cookie for JS fallback
+    response.set_cookie(
+        key="refresh_token",
+        value=token_data.refresh_token,
+        httponly=True,
+        secure=False,
+        samesite="lax",
+        max_age=_settings.refresh_token_expire_days * 24 * 60 * 60,
+        path="/",
+    )
     return token_data
 
 
@@ -89,5 +99,6 @@ def change_password(
 def logout(response: Response) -> None:
     """Clear the access token cookie and redirect to home."""
     response.delete_cookie(key="access_token", path="/", httponly=True, samesite="lax")
+    response.delete_cookie(key="refresh_token", path="/", httponly=True, samesite="lax")
     response.headers["HX-Redirect"] = "/"
     response.status_code = status.HTTP_302_FOUND

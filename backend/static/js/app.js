@@ -3,11 +3,28 @@
 const API = "/api/v1";
 
 function getToken() {
-  return localStorage.getItem("access_token");
+  // Try localStorage first (set by login form)
+  const lsToken = localStorage.getItem("access_token");
+  if (lsToken) return lsToken;
+
+  // Fallback: use token injected by server (from cookie)
+  if (typeof window !== "undefined" && window.accessToken) return window.accessToken;
+
+  return null;
 }
 
 function getRefreshToken() {
-  return localStorage.getItem("refresh_token");
+  // Try localStorage first
+  const lsToken = localStorage.getItem("refresh_token");
+  if (lsToken) return lsToken;
+
+  // Fallback: read from cookie
+  const cookies = document.cookie.split(';');
+  for (const cookie of cookies) {
+    const [name, value] = cookie.trim().split('=');
+    if (name === 'refresh_token') return value;
+  }
+  return null;
 }
 
 function setTokens(access, refresh) {
@@ -18,6 +35,9 @@ function setTokens(access, refresh) {
 function clearTokens() {
   localStorage.removeItem("access_token");
   localStorage.removeItem("refresh_token");
+  // Clear cookies
+  document.cookie = "access_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+  document.cookie = "refresh_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
 }
 
 let isRefreshing = false;
@@ -201,20 +221,20 @@ const STATUS_LABELS = {
 };
 
 const PRIORITY_CLASS = {
-  LOW: "text-bg-success",
-  MEDIUM: "text-bg-info",
-  HIGH: "text-bg-warning",
-  CRITICAL: "text-bg-danger",
+  LOW: "bg-success",
+  MEDIUM: "bg-primary",
+  HIGH: "bg-warning",
+  CRITICAL: "bg-danger",
 };
 
 const STATUS_CLASS = {
-  SUBMITTED: "text-bg-secondary",
-  TRIAGED: "text-bg-info",
-  ASSIGNED: "text-bg-primary",
-  IN_PROGRESS: "text-bg-warning",
-  RESOLVED: "text-bg-success",
-  CLOSED: "text-bg-dark",
-  REJECTED: "text-bg-danger",
+  SUBMITTED: "bg-secondary",
+  TRIAGED: "bg-primary",
+  ASSIGNED: "bg-primary",
+  IN_PROGRESS: "bg-warning",
+  RESOLVED: "bg-success",
+  CLOSED: "bg-secondary",
+  REJECTED: "bg-danger",
 };
 
 function statusBadge(code) {
@@ -288,7 +308,6 @@ function renderComplaints(data) {
         e.preventDefault();
         e.stopPropagation();
         const id = btn.dataset.id;
-        if (!confirm(`Delete complaint ${btn.dataset.ticket}?`)) return;
         try {
           await apiFetch(`/complaints/${id}`, { method: "DELETE" });
           loadComplaints();
@@ -607,81 +626,115 @@ if (detailBox) {
   }
 
   (async () => {
-    try {
-      const c = await apiFetch(`/complaints/${id}`);
-      currentStatusId = c.status_id;
-      currentPriorityId = c.priority_id;
-      document.getElementById("detail-title").textContent = c.subject;
-      document.getElementById("detail-ticket").textContent =
-        `${c.ticket_no} · raised by ${c.reporter_name || "unknown"}`;
+      try {
+        const c = await apiFetch(`/complaints/${id}`);
+        currentStatusId = c.status_id;
+        currentPriorityId = c.priority_id;
+      
+        // Populate header
+        document.getElementById("detail-title").textContent = c.subject;
+        document.getElementById("detail-ticket").textContent =
+          `${c.ticket_no} · raised by ${c.reporter_name || "unknown"}`;
 
-      detailBox.innerHTML = `<div class="card"><div class="card-body">
-        <p style="white-space: pre-wrap">${esc(c.description)}</p>
-        <div class="d-flex flex-wrap gap-2 mt-3">
-          ${statusBadge(c.status_code)}
-          ${priorityBadge(c.priority_code)}
-          <span class="badge text-bg-light border">${esc(c.dept_name || "")}</span>
-          ${c.is_user_overridden
-            ? '<span class="badge text-bg-light border" title="The submitter changed the auto-suggested category">edited by user</span>'
-            : ""}
-        </div>
-        <dl class="row small mt-3 mb-0">
-          <dt class="col-5 col-sm-3">Raised</dt>
-          <dd class="col-7 col-sm-9">${esc(new Date(c.created_at).toLocaleString())}</dd>
-          <dt class="col-5 col-sm-3">Priority</dt>
-          <dd class="col-7 col-sm-9">${esc(c.priority_code || "")}${
-            c.category_confidence !== null && c.category_confidence !== undefined
-              ? ` <span class="text-muted">(classifier ${(c.category_confidence * 100).toFixed(0)}% confident)</span>`
-              : ""
-          }</dd>
-          ${c.resolved_at
-            ? `<dt class="col-5 col-sm-3">Resolved</dt>
-               <dd class="col-7 col-sm-9">${esc(new Date(c.resolved_at).toLocaleString())}</dd>`
-            : ""}
-        </dl>
-      </div></div>`;
+        // Populate main card fields
+        document.getElementById("detail-subject").textContent = c.subject;
+        document.getElementById("detail-description").textContent = c.description;
+        document.getElementById("detail-category").textContent = c.category_code || "";
+        document.getElementById("detail-priority").innerHTML = priorityBadge(c.priority_code);
+        document.getElementById("detail-department").textContent = c.dept_name || "";
+        document.getElementById("detail-status").innerHTML = statusBadge(c.status_code);
+        document.getElementById("detail-reporter").textContent = c.reporter_name || "";
+        document.getElementById("detail-assignee").textContent = c.assigned_to_name || "";
+        document.getElementById("detail-location").textContent = c.location_name || "";
+        document.getElementById("detail-channel").textContent = c.channel || "";
+        document.getElementById("detail-created").textContent = c.created_at ? new Date(c.created_at).toLocaleString() : "";
+        document.getElementById("detail-updated").textContent = c.updated_at ? new Date(c.updated_at).toLocaleString() : "";
 
-      // Enable selectors if user has permission (staff/admin)
-      const user = window.currentUser;
-      if (user && (user.role === "STAFF" || user.role === "ADMIN")) {
-        if (statusSelect) statusSelect.disabled = false;
-        if (prioritySelect) prioritySelect.disabled = false;
-        if (categorySelect) categorySelect.disabled = false;
-        if (statusHint) statusHint.textContent = "Select a new status and click Save Status";
-        if (priorityHint) priorityHint.textContent = "Select a new priority and click Save Priority";
-        if (categoryHint) categoryHint.textContent = "Select a new category and click Save Category";
-        if (user.role === "ADMIN") {
-          if (deptSelect) deptSelect.disabled = false;
-          if (deptHint) deptHint.textContent = "Select a new department and click Save Department";
-        } else if (deptHint) {
-          deptHint.textContent = "Only administrators can change department";
+        // Populate sidebar ticket info
+        document.getElementById("sidebar-ticket").textContent = c.ticket_no;
+        document.getElementById("sidebar-classification").textContent = c.category_code || "";
+        document.getElementById("sidebar-confidence").textContent = c.category_confidence !== null && c.category_confidence !== undefined
+          ? `${(c.category_confidence * 100).toFixed(0)}%` : "";
+        document.getElementById("sidebar-sla").textContent = c.sla_hours ? `${c.sla_hours}h` : "";
+
+        // Update photo count
+        document.getElementById("photo-count").textContent = c.attachment_count || 0;
+
+        // Get elements
+        const actionsCard = document.getElementById("actions-card");
+        const quickActionsCard = document.getElementById("quick-actions-card");
+        const skeleton = document.getElementById("complaint-detail-skeleton");
+        const mainContent = document.getElementById("detail-main");
+
+        // Enable selectors if user has permission (staff/admin)
+        const user = window.currentUser;
+        if (user && (user.role === "STAFF" || user.role === "ADMIN")) {
+          if (statusSelect) statusSelect.disabled = false;
+          if (prioritySelect) prioritySelect.disabled = false;
+          if (categorySelect) categorySelect.disabled = false;
+          if (statusHint) statusHint.textContent = "Select a new status and click Save Status";
+          if (priorityHint) priorityHint.textContent = "Select a new priority and click Save Priority";
+          if (categoryHint) categoryHint.textContent = "Select a new category and click Save Category";
+          if (user.role === "ADMIN") {
+            if (deptSelect) deptSelect.disabled = false;
+            if (deptHint) deptHint.textContent = "Select a new department and click Save Department";
+          } else if (deptHint) {
+            deptHint.textContent = "Only administrators can change department";
+          }
+          // Show Actions card for staff/admin
+          if (actionsCard) actionsCard.style.display = "block";
+          // Show Quick Actions card for staff/admin
+          if (quickActionsCard) quickActionsCard.style.display = "block";
+        } else {
+          if (statusHint) statusHint.textContent = "Only staff and administrators can change status";
+          if (priorityHint) priorityHint.textContent = "Only staff and administrators can change priority";
+          if (categoryHint) categoryHint.textContent = "Only staff and administrators can change category";
+          // Hide Actions card for students
+          if (actionsCard) actionsCard.style.display = "none";
+          // Hide Quick Actions card for students
+          if (quickActionsCard) quickActionsCard.style.display = "none";
         }
-      } else if (statusHint) {
-        statusHint.textContent = "Only staff and administrators can change status";
-      } else if (priorityHint) {
-        priorityHint.textContent = "Only staff and administrators can change priority";
-      } else if (categoryHint) {
-        categoryHint.textContent = "Only staff and administrators can change category";
+
+        await loadReferenceData();
+
+        // Set current values
+        if (statusSelect) statusSelect.value = c.status_id || "";
+        if (prioritySelect) prioritySelect.value = c.priority_id || "";
+        if (categorySelect) categorySelect.value = c.category_id || "";
+        if (deptSelect) deptSelect.value = c.dept_id || "";
+        currentDeptId = c.dept_id;
+        updateActionButtons();
+        filterStatusOptions();
+        updateStatusRemark();
+        updateQuickActionButtons(c);
+      
+        // Hide skeleton and show main content with staggered animation
+        if (skeleton) skeleton.style.display = "none";
+        if (mainContent) {
+          mainContent.style.display = "flex";
+          // Staggered reveal animation
+          const cards = mainContent.querySelectorAll(".card");
+          cards.forEach((card, index) => {
+            card.style.opacity = "0";
+            card.style.transform = "translateY(20px)";
+            card.style.transition = "opacity 0.3s cubic-bezier(0.2, 0, 0, 1), transform 0.3s cubic-bezier(0.2, 0, 0, 1)";
+            card.style.transitionDelay = `${index * 80}ms`;
+            requestAnimationFrame(() => {
+              card.style.opacity = "1";
+              card.style.transform = "translateY(0)";
+            });
+          });
+        }
+      } catch (err) {
+        // Hide loading spinner and show error
+        const skeleton = document.getElementById("complaint-detail-skeleton");
+        if (skeleton) skeleton.style.display = "none";
+        detailBox.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`;
+        // Also hide the main content area
+        const mainContent = document.getElementById("detail-main");
+        if (mainContent) mainContent.style.display = "none";
       }
-
-      await loadReferenceData();
-
-      // Set current values
-      if (statusSelect) statusSelect.value = c.status_id || "";
-      if (prioritySelect) prioritySelect.value = c.priority_id || "";
-      if (categorySelect) categorySelect.value = c.category_id || "";
-      if (deptSelect) deptSelect.value = c.dept_id || "";
-      currentDeptId = c.dept_id;
-      updateActionButtons();
-      filterStatusOptions();
-      updateStatusRemark();
-      updateQuickActionButtons(c);
-      // Show main content
-      document.getElementById("detail-main").style.display = "flex";
-    } catch (err) {
-      detailBox.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`;
-    }
-  })();
+    })();
 
   /* ---- photo gallery ---- */
   const grid = document.getElementById("attachments-grid");
@@ -1009,8 +1062,298 @@ if (detailBox) {
     });
   }
 
+  /* ---- Toast/Notification system ---- */
+  function showToast(message, type = "info", duration = 4000) {
+    const container = document.getElementById("toast-container");
+    if (!container) return;
+  
+    const toastEl = document.createElement("div");
+    toastEl.className = `toast align-items-center text-bg-${type} border-0`;
+    toastEl.role = "alert";
+    toastEl.ariaLive = "assertive";
+    toastEl.ariaAtomic = "true";
+    toastEl.innerHTML = `
+      <div class="d-flex">
+        <div class="toast-body">${esc(message)}</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+      </div>
+    `;
+    container.appendChild(toastEl);
+    const toast = new bootstrap.Toast(toastEl, { delay: duration });
+    toast.show();
+    toastEl.addEventListener("hidden.bs.toast", () => toastEl.remove());
+  }
+
+  /* ---- Reusable Confirmation Modal ---- */
+  function showConfirmModal(title, message, variant = "primary") {
+    return new Promise((resolve) => {
+      const modalEl = document.getElementById("confirm-modal");
+      if (!modalEl) { resolve(false); return; }
+    
+      const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+      document.getElementById("confirmModalLabel").textContent = title;
+      document.getElementById("confirm-message").textContent = message;
+      const okBtn = document.getElementById("confirm-ok");
+      const spinner = document.getElementById("confirm-spinner");
+      const okText = document.getElementById("confirm-ok-text");
+    
+      okBtn.className = `btn btn-${variant}`;
+      okBtn.onclick = null;
+      spinner.classList.add("d-none");
+      okText.textContent = "Confirm";
+    
+      function cleanup(result) {
+        modal.hide();
+        okBtn.onclick = null;
+        modalEl.removeEventListener("hidden.bs.modal", onHidden);
+        resolve(result);
+      }
+    
+      function onHidden() {
+        cleanup(false);
+      }
+    
+      okBtn.onclick = () => cleanup(true);
+      modalEl.addEventListener("hidden.bs.modal", onHidden);
+      modal.show();
+    });
+  }
+
+  /* ---- Assign Staff Modal ---- */
+  let assignStaffModal = null;
+  let allStaff = [];
+
+  async function loadStaffForAssign() {
+    if (allStaff.length > 0) return allStaff;
+    try {
+      const users = await apiFetch("/admin/users?role=STAFF");
+      allStaff = users.filter(u => u.is_active);
+      return allStaff;
+    } catch (err) {
+      console.error("Failed to load staff:", err);
+      return [];
+    }
+  }
+
+  function renderStaffList(staff, search = "") {
+    const list = document.getElementById("assign-staff-list");
+    const loading = document.getElementById("assign-staff-loading");
+    if (loading) loading.remove();
+  
+    const filtered = staff.filter(s => {
+      const q = search.toLowerCase();
+      return s.full_name.toLowerCase().includes(q) ||
+             s.username.toLowerCase().includes(q) ||
+             (s.dept_id && String(s.dept_id).includes(q));
+    });
+  
+    if (filtered.length === 0) {
+      list.innerHTML = `<div class="text-center text-secondary py-4">No staff found</div>`;
+      return;
+    }
+  
+    list.innerHTML = filtered.map(s => `
+      <button type="button" class="list-group-item list-group-item-action d-flex align-items-center gap-3" 
+              data-user-id="${s.user_id}" data-username="${esc(s.username)}">
+        <span class="user-avatar">${esc(s.full_name?.charAt(0) || "?")}</span>
+        <div class="flex-grow-1">
+          <div class="fw-medium">${esc(s.full_name)}</div>
+          <div class="small text-secondary">@${esc(s.username)} ${s.dept_id ? `· Dept ${s.dept_id}` : ""}</div>
+        </div>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="svg-icon text-secondary d-none" aria-hidden="true">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+      </button>
+    `).join("");
+  
+    // Add click handlers
+    list.querySelectorAll("[data-user-id]").forEach(item => {
+      item.addEventListener("click", () => {
+        list.querySelectorAll("[data-user-id]").forEach(i => {
+          i.classList.remove("active");
+          i.querySelector("svg").classList.add("d-none");
+        });
+        item.classList.add("active");
+        item.querySelector("svg").classList.remove("d-none");
+        document.getElementById("assign-staff-confirm").disabled = false;
+        item.dataset.selected = "true";
+      });
+    });
+  }
+
+  function openAssignStaffModal() {
+    const modalEl = document.getElementById("assign-staff-modal");
+    if (!modalEl) return;
+  
+    assignStaffModal = bootstrap.Modal.getOrCreateInstance(modalEl);
+    const searchInput = document.getElementById("assign-staff-search");
+    const confirmBtn = document.getElementById("assign-staff-confirm");
+    const spinner = document.getElementById("assign-staff-spinner");
+    const confirmText = document.getElementById("assign-staff-confirm-text");
+  
+    // Reset state
+    searchInput.value = "";
+    confirmBtn.disabled = true;
+    spinner.classList.add("d-none");
+    confirmText.textContent = "Assign";
+  
+    // Load staff
+    loadStaffForAssign().then(staff => {
+      renderStaffList(staff);
+    });
+  
+    // Search handler
+    searchInput.oninput = () => renderStaffList(allStaff, searchInput.value);
+  
+    // Confirm handler
+    confirmBtn.onclick = async () => {
+      const selected = document.querySelector("#assign-staff-list [data-user-id].active");
+      if (!selected) return;
+    
+      const staffId = selected.dataset.userId;
+      confirmBtn.disabled = true;
+      spinner.classList.remove("d-none");
+      confirmText.textContent = "Assigning...";
+    
+      try {
+        await apiFetch(`/complaints/${id}/assign`, {
+          method: "POST",
+          body: JSON.stringify({ staff_id: parseInt(staffId) })
+        });
+        showToast("Complaint assigned successfully", "success");
+        assignStaffModal.hide();
+        await refreshComplaint();
+      } catch (err) {
+        showToast(err.message, "danger");
+      } finally {
+        confirmBtn.disabled = false;
+        spinner.classList.add("d-none");
+        confirmText.textContent = "Assign";
+      }
+    };
+  
+    // Cleanup on close
+    modalEl.addEventListener("hidden.bs.modal", () => {
+      confirmBtn.onclick = null;
+      searchInput.oninput = null;
+    }, { once: true });
+  
+    assignStaffModal.show();
+  }
+
+  /* ---- Change Department Modal ---- */
+  let changeDeptModal = null;
+  let allDepts = [];
+
+  async function loadDepartments() {
+    if (allDepts.length > 0) return allDepts;
+    try {
+      const res = await apiFetch("/reference/departments");
+      allDepts = res.items || [];
+      return allDepts;
+    } catch (err) {
+      console.error("Failed to load departments:", err);
+      return [];
+    }
+  }
+
+  function renderDeptList(depts) {
+    const list = document.getElementById("change-dept-list");
+    const loading = document.getElementById("change-dept-loading");
+    if (loading) loading.remove();
+  
+    if (depts.length === 0) {
+      list.innerHTML = `<div class="text-center text-secondary py-4">No departments found</div>`;
+      return;
+    }
+  
+    list.innerHTML = depts.map(d => `
+      <button type="button" class="list-group-item list-group-item-action d-flex align-items-center gap-3"
+              data-dept-id="${d.dept_id}">
+        <div class="flex-grow-1">
+          <div class="fw-medium">${esc(d.dept_name)}</div>
+          <div class="small text-secondary">${esc(d.dept_code)}</div>
+        </div>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="svg-icon text-secondary d-none" aria-hidden="true">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+      </button>
+    `).join("");
+  
+    list.querySelectorAll("[data-dept-id]").forEach(item => {
+      item.addEventListener("click", () => {
+        list.querySelectorAll("[data-dept-id]").forEach(i => {
+          i.classList.remove("active");
+          i.querySelector("svg").classList.add("d-none");
+        });
+        item.classList.add("active");
+        item.querySelector("svg").classList.remove("d-none");
+        document.getElementById("change-dept-confirm").disabled = false;
+      });
+    });
+  }
+
+  function openChangeDeptModal() {
+    const modalEl = document.getElementById("change-dept-modal");
+    if (!modalEl) return;
+  
+    changeDeptModal = bootstrap.Modal.getOrCreateInstance(modalEl);
+    const confirmBtn = document.getElementById("change-dept-confirm");
+    const spinner = document.getElementById("change-dept-spinner");
+    const confirmText = document.getElementById("change-dept-confirm-text");
+    const remarkInput = document.getElementById("dept-change-remark");
+  
+    // Reset state
+    remarkInput.value = "";
+    confirmBtn.disabled = true;
+    spinner.classList.add("d-none");
+    confirmText.textContent = "Change Department";
+  
+    // Load departments
+    loadDepartments().then(depts => {
+      renderDeptList(depts);
+    });
+  
+    // Confirm handler
+    confirmBtn.onclick = async () => {
+      const selected = document.querySelector("#change-dept-list [data-dept-id].active");
+      const remark = remarkInput.value.trim();
+      if (!selected || !remark) {
+        showToast("Please select a department and enter a remark", "warning");
+        return;
+      }
+    
+      const deptId = selected.dataset.deptId;
+      confirmBtn.disabled = true;
+      spinner.classList.remove("d-none");
+      confirmText.textContent = "Changing...";
+    
+      try {
+        await apiFetch(`/complaints/${id}/department`, {
+          method: "POST",
+          body: JSON.stringify({ dept_id: parseInt(deptId), remark })
+        });
+        showToast("Department changed successfully", "success");
+        changeDeptModal.hide();
+        await refreshComplaint();
+      } catch (err) {
+        showToast(err.message, "danger");
+      } finally {
+        confirmBtn.disabled = false;
+        spinner.classList.add("d-none");
+        confirmText.textContent = "Change Department";
+      }
+    };
+  
+    modalEl.addEventListener("hidden.bs.modal", () => {
+      confirmBtn.onclick = null;
+    }, { once: true });
+  
+    changeDeptModal.show();
+  }
+
   /* ---- Quick action buttons (admin/staff) ---- */
-  const assignSelfBtn = document.getElementById("btn-assign-self");
+  const assignBtn = document.getElementById("btn-assign");
   const unassignBtn = document.getElementById("btn-unassign");
   const changeDeptBtn = document.getElementById("btn-change-dept");
   const resolveBtn = document.getElementById("btn-resolve");
@@ -1042,7 +1385,7 @@ if (detailBox) {
   function updateQuickActionButtons(c) {
     const user = window.currentUser;
     if (!user || (user.role !== "STAFF" && user.role !== "ADMIN")) {
-      [assignSelfBtn, unassignBtn, changeDeptBtn, resolveBtn, reopenBtn].forEach(b => { if (b) b.style.display = "none"; });
+      [assignBtn, unassignBtn, changeDeptBtn, resolveBtn, reopenBtn].forEach(b => { if (b) b.style.display = "none"; });
       return;
     }
 
@@ -1050,8 +1393,8 @@ if (detailBox) {
     const isResolved = ["RESOLVED", "CLOSED"].includes(c.status_code);
     const isRejected = c.status_code === "REJECTED";
 
-    // Assign to me - show if not assigned
-    if (assignSelfBtn) assignSelfBtn.style.display = isAssigned ? "none" : "inline-flex";
+    // Assign - show if not assigned
+    if (assignBtn) assignBtn.style.display = isAssigned ? "none" : "inline-flex";
     // Unassign - show if assigned
     if (unassignBtn) unassignBtn.style.display = isAssigned ? "inline-flex" : "none";
     // Change department - admin only
@@ -1062,73 +1405,82 @@ if (detailBox) {
     if (reopenBtn) reopenBtn.style.display = (user.role === "ADMIN" && isResolved) ? "inline-flex" : "none";
   }
 
-  if (assignSelfBtn) {
-    assignSelfBtn.addEventListener("click", async () => {
-      try {
-        await apiFetch(`/complaints/${id}/assign`, { method: "POST", body: JSON.stringify({}) });
-        await refreshComplaint();
-      } catch (err) { alert(err.message); }
-    });
+  if (assignBtn) {
+    assignBtn.addEventListener("click", () => openAssignStaffModal());
   }
 
   if (unassignBtn) {
     unassignBtn.addEventListener("click", async () => {
-      if (!confirm("Unassign this complaint?")) return;
+      const confirmed = await showConfirmModal("Unassign Complaint", "Are you sure you want to unassign this complaint?", "secondary");
+      if (!confirmed) return;
+    
       try {
-        // Need to find current assignment and unassign
         const assignments = await apiFetch(`/complaints/${id}/assignments`);
         if (assignments.items && assignments.items.length > 0) {
           const currentAssignment = assignments.items.find(a => !a.unassigned_at);
           if (currentAssignment) {
             await apiFetch(`/complaints/${id}/assign/${currentAssignment.assignment_id}/unassign`, { method: "POST" });
+            showToast("Complaint unassigned", "success");
             await refreshComplaint();
           }
         }
-      } catch (err) { alert(err.message); }
+      } catch (err) {
+        showToast(err.message, "danger");
+      }
     });
   }
 
   if (changeDeptBtn) {
-    changeDeptBtn.addEventListener("click", async () => {
-      const deptId = prompt("Enter department ID to change to:");
-      if (!deptId) return;
-      try {
-        await apiFetch(`/complaints/${id}/department`, {
-          method: "POST",
-          body: JSON.stringify({ dept_id: parseInt(deptId), remark: "Changed via quick action" })
-        });
-        await refreshComplaint();
-      } catch (err) { alert(err.message); }
-    });
+    changeDeptBtn.addEventListener("click", () => openChangeDeptModal());
   }
 
   if (resolveBtn) {
-    resolveBtn.addEventListener("click", async () => {
-      const remark = prompt("Enter resolution remark (required):");
-      if (!remark) return;
-      try {
-        await apiFetch(`/complaints/${id}/status`, {
-          method: "POST",
-          body: JSON.stringify({ status_id: 5, remark }) // 5 = RESOLVED
-        });
-        await refreshComplaint();
-      } catch (err) { alert(err.message); }
-    });
-  }
+      resolveBtn.addEventListener("click", async () => {
+        const confirmed = await showConfirmModal("Resolve Complaint", "Mark this complaint as resolved?", "success");
+        if (!confirmed) return;
 
-  if (reopenBtn) {
-    reopenBtn.addEventListener("click", async () => {
-      const remark = prompt("Enter reason for reopening (required):");
-      if (!remark) return;
-      try {
-        await apiFetch(`/complaints/${id}/status`, {
-          method: "POST",
-          body: JSON.stringify({ status_id: 8, remark }) // 8 = REOPENED
-        });
-        await refreshComplaint();
-      } catch (err) { alert(err.message); }
-    });
-  }
+        try {
+          // Need to get the status_id for RESOLVED
+          const statusesRes = await apiFetch("/reference/statuses");
+          const statuses = statusesRes.items || [];
+          const resolvedStatus = statuses.find(s => s.status_code === "RESOLVED");
+          if (!resolvedStatus) throw new Error("RESOLVED status not found");
+        
+          await apiFetch(`/complaints/${id}/status`, {
+            method: "POST",
+            body: JSON.stringify({ status_id: resolvedStatus.status_id, remark: "Resolved via quick action" })
+          });
+          showToast("Complaint marked as resolved", "success");
+          await refreshComplaint();
+        } catch (err) {
+          showToast(err.message, "danger");
+        }
+      });
+    }
+
+    if (reopenBtn) {
+      reopenBtn.addEventListener("click", async () => {
+        const confirmed = await showConfirmModal("Reopen Complaint", "Reopen this resolved complaint?", "warning");
+        if (!confirmed) return;
+
+        try {
+          // Need to get the status_id for SUBMITTED (reopen goes back to SUBMITTED)
+          const statusesRes = await apiFetch("/reference/statuses");
+          const statuses = statusesRes.items || [];
+          const submittedStatus = statuses.find(s => s.status_code === "SUBMITTED");
+          if (!submittedStatus) throw new Error("SUBMITTED status not found");
+        
+          await apiFetch(`/complaints/${id}/status`, {
+            method: "POST",
+            body: JSON.stringify({ status_id: submittedStatus.status_id, remark: "Reopened via quick action" })
+          });
+          showToast("Complaint reopened", "success");
+          await refreshComplaint();
+        } catch (err) {
+          showToast(err.message, "danger");
+        }
+      });
+    }
 
   // Initialize quick action buttons after complaint loads
   // This will be called from the main load function

@@ -70,6 +70,11 @@ class ComplaintResponse(BaseModel):
     reported_by: int
     reporter_name: str | None = None
     assigned_to: int | None = None
+    assigned_to_name: str | None = None
+    location_name: str | None = None
+    channel: str | None = None
+    sla_hours: int | None = None
+    attachment_count: int = 0
     is_user_overridden: bool = False
     category_confidence: float | None = None
     created_at: datetime

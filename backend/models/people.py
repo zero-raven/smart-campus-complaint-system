@@ -37,21 +37,20 @@ class AppUser(Base):
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
     role: Mapped[str] = mapped_column(String(20), nullable=False)
-    dept_id: Mapped[int | None] = mapped_column(
-        ForeignKey("department.dept_id", ondelete="SET NULL")
-    )
     usn: Mapped[str | None] = mapped_column(String(30), unique=True)
     phone: Mapped[str | None] = mapped_column(String(20))
     semester: Mapped[int | None] = mapped_column(SmallInteger)
     section_name: Mapped[str | None] = mapped_column(String(20))
-    hostel_name: Mapped[str | None] = mapped_column(String(40))
+    hostel_building_id: Mapped[int | None] = mapped_column(
+        ForeignKey("campus_building.building_id", ondelete="SET NULL")
+    )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
-    department = relationship("Department", foreign_keys=[dept_id])
+    hostel_building = relationship("CampusBuilding", foreign_keys=[hostel_building_id])
     staff_profile = relationship(
         "Staff", back_populates="user", uselist=False, cascade="all, delete-orphan"
     )

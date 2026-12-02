@@ -99,23 +99,19 @@ def list_complaints(
 def get_complaint(
     complaint_id: int,
     db: Session = Depends(get_db),
-    user: AppUser = Depends(get_current_user),
+    context: UserContext = Depends(get_user_context),
 ) -> ComplaintResponse:
     complaint = svc.get_complaint_or_404(db, complaint_id)
-    if not can_view_complaint(
-        UserContext(user.user_id, user.role, user.dept_id), complaint.reported_by, complaint.dept_id
-    ):
+    if not can_view_complaint(context, complaint.reported_by, complaint.dept_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Complaint not found")
     return svc._to_response(complaint, db)
 
 
 @router.get("/{complaint_id}/timeline")
-def get_timeline(complaint_id: int, db: Session = Depends(get_db), user: AppUser = Depends(get_current_user)):
+def get_timeline(complaint_id: int, db: Session = Depends(get_db), context: UserContext = Depends(get_user_context)):
     """Merged view: relational status history + MongoDB activity events."""
     complaint = svc.get_complaint_or_404(db, complaint_id)
-    if not can_view_complaint(
-        UserContext(user.user_id, user.role, user.dept_id), complaint.reported_by, complaint.dept_id
-    ):
+    if not can_view_complaint(context, complaint.reported_by, complaint.dept_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Complaint not found")
 
     mongo = _mongo()
@@ -130,11 +126,9 @@ def get_timeline(complaint_id: int, db: Session = Depends(get_db), user: AppUser
 
 
 @router.get("/{complaint_id}/history")
-def get_history(complaint_id: int, db: Session = Depends(get_db), user: AppUser = Depends(get_current_user)):
+def get_history(complaint_id: int, db: Session = Depends(get_db), context: UserContext = Depends(get_user_context)):
     complaint = svc.get_complaint_or_404(db, complaint_id)
-    if not can_view_complaint(
-        UserContext(user.user_id, user.role, user.dept_id), complaint.reported_by, complaint.dept_id
-    ):
+    if not can_view_complaint(context, complaint.reported_by, complaint.dept_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Complaint not found")
     return svc.get_history(db, complaint_id)
 

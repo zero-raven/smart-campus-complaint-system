@@ -66,6 +66,9 @@ __all__ = [
 
 class MLModel(Base):
     __tablename__ = "ml_model"
+    __table_args__ = (
+        UniqueConstraint("artifact_path", name="uq_model_artifact"),
+    )
 
     model_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     version: Mapped[str] = mapped_column(String(40), unique=True, nullable=False)
@@ -296,6 +299,9 @@ class ComplaintEscalation(Base):
 
 class Attachment(Base):
     __tablename__ = "attachment"
+    __table_args__ = (
+        UniqueConstraint("storage_ref", name="uq_attachment_ref"),
+    )
 
     attachment_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     complaint_id: Mapped[int] = mapped_column(
@@ -443,7 +449,9 @@ class AuditLog(Base):
 
 class Outbox(Base):
     """Transactional outbox: written in the same TX as the complaint mutation,
-    then relayed to MongoDB by services/outbox_relay.py."""
+    then relayed to MongoDB by services/outbox_relay.py.
+    published = published_at IS NOT NULL (derived, not stored).
+    """
 
     __tablename__ = "outbox"
 
@@ -456,7 +464,6 @@ class Outbox(Base):
     payload: Mapped[dict] = mapped_column(JSON, nullable=False)
     attempts: Mapped[int] = mapped_column(SmallInteger, default=0, nullable=False)
     last_error: Mapped[str | None] = mapped_column(Text)
-    published: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

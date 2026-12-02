@@ -103,6 +103,8 @@
 <script>
   // Inject current user for navbar JS and other scripts
   window.currentUser = {{ user|tojson if user else 'null' }};
+  // Inject access token for API calls (from cookie)
+  window.accessToken = {{ access_token|tojson if access_token else 'null' }};
 
   // Navbar scroll handler - using passive listener + requestAnimationFrame for performance
   const navbar = document.getElementById('mainNavbar');

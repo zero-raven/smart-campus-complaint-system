@@ -140,6 +140,11 @@ def _to_response(complaint: Complaint, db: Session):
         reported_by=complaint.reported_by,
         reporter_name=complaint.reporter.full_name if complaint.reporter else None,
         assigned_to=complaint.assigned_to,
+        assigned_to_name=complaint.assignee.user.full_name if complaint.assignee and complaint.assignee.user else None,
+        location_name=complaint.location.building.building_name + " - " + complaint.location.room_number if complaint.location else (complaint.free_location or None),
+        channel=complaint.channel,
+        sla_hours=complaint.priority.sla_hours if complaint.priority else None,
+        attachment_count=len(complaint.attachments) if complaint.attachments else 0,
         is_user_overridden=complaint.is_user_overridden,
         category_confidence=(
             float(complaint.category_confidence)

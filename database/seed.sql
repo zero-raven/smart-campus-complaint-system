@@ -101,9 +101,9 @@ FROM (VALUES
   ('MAIN',    'COMMON',     1, NULL,  'Main corridor'),
   ('HOSTEL_A','ROOM',       2, '214', 'Hostel A room 214'),
   ('HOSTEL_A','WASHROOM',   3, NULL,  'Hostel A common washroom'),
-  ('HOSTEL_A','STAIRCASE',  3, NULL,  'Hostel A stairwell'),
-  ('MESSBLK', 'COMMON',     1, NULL,  'Dining hall'),
-  ('MESSBLK', 'COMMON',     1, NULL,  'Kitchen entrance'),
+  ('HOSTEL_A','STAIRCASE',  3, 'STAIR', 'Hostel A stairwell'),
+  ('MESSBLK', 'COMMON',     1, 'DINING', 'Dining hall'),
+  ('MESSBLK', 'COMMON',     1, 'KITCHEN', 'Kitchen entrance'),
   ('LIB',     'COMMON',     2, NULL,  'Reading hall'),
   ('LIB',     'COMMON',     1, NULL,  'Issue counter'),
   ('GYM',     'COMMON',     1, NULL,  'Gym floor'),
@@ -173,23 +173,24 @@ JOIN priority p  ON p.priority_code = v.priority_code;
 
 -- ---------------- Demo users ----------------
 -- Password for every demo account: Campus@2026
-INSERT INTO app_user (username, email, password_hash, full_name, role, dept_id, usn, semester, section_name, hostel_name)
+INSERT INTO app_user (username, email, password_hash, full_name, role, usn, semester, section_name, hostel_building_id)
 SELECT v.username, v.email,
        crypt(v.plain_password, gen_salt('bf')),
-       v.full_name, v.role::VARCHAR(20), d.dept_id, v.usn, v.semester, v.section, v.hostel
+       v.full_name, v.role::VARCHAR(20), v.usn, v.semester, v.section,
+       bl.building_id
 FROM (VALUES
-  ('admin',    'admin@rvce.edu.in',    'Campus@2026','System Administrator','ADMIN',   'ACAD',   NULL,    NULL, NULL, NULL),
-  ('dean',     'dean@rvce.edu.in',     'Campus@2026','Dr. Anil Kumar','ADMIN',         'ACAD',   NULL,    NULL, NULL, NULL),
-  ('eee.head', 'eeeadh@rvce.edu.in',   'Campus@2026','Dr. Suresh Rao','STAFF',         'EEE',    NULL,    NULL, NULL, NULL),
-  ('it.head',  'ithead@rvce.edu.in',   'Campus@2026','Dr. Priya Menon','STAFF',         'IT',     NULL,    NULL, NULL, NULL),
-  ('hostel.warden','warden@rvce.edu.in','Campus@2026','Mr. Ramesh Iyer','STAFF',        'HOSTEL', NULL,    NULL, NULL, NULL),
-  ('sec.officer','security@rvce.edu.in','Campus@2026','Mr. Deepak Singh','STAFF',        'SECURITY',NULL,   NULL, NULL, NULL),
-  ('civil.head','civilhead@rvce.edu.in','Campus@2026','Dr. Fatima Khan','STAFF',         'CIVIL',  NULL,    NULL, NULL, NULL),
-  ('viewer',   'viewer@rvce.edu.in',   'Campus@2026','Audit Viewer','VIEWER',         NULL,     NULL,    NULL, NULL, NULL),
-  ('nikhil',   'nikhileshnuthalapati@gmail.com','Campus@2026','Nikhilesh N','STUDENT','CIVIL','1RV24CS176',4,'A','Krishna'),
-  ('nitin',    'nitin.rvce@outlook.com','Campus@2026','Nitin Gowda R S','STUDENT',      NULL,     '1RV24CS174',4,'A','Krishna')
-) AS v(username, email, plain_password, full_name, role, dept_code, usn, semester, section, hostel)
-LEFT JOIN department d ON d.dept_code = v.dept_code;
+  ('admin',    'admin@rvce.edu.in',    'Campus@2026','System Administrator','ADMIN',   NULL,    NULL, NULL, NULL),
+  ('dean',     'dean@rvce.edu.in',     'Campus@2026','Dr. Anil Kumar','ADMIN',         NULL,    NULL, NULL, NULL),
+  ('eee.head', 'eeeadh@rvce.edu.in',   'Campus@2026','Dr. Suresh Rao','STAFF',         NULL,    NULL, NULL, NULL),
+  ('it.head',  'ithead@rvce.edu.in',   'Campus@2026','Dr. Priya Menon','STAFF',         NULL,    NULL, NULL, NULL),
+  ('hostel.warden','warden@rvce.edu.in','Campus@2026','Mr. Ramesh Iyer','STAFF',        NULL,    NULL, NULL, 'HOSTEL_A'),
+  ('sec.officer','security@rvce.edu.in','Campus@2026','Mr. Deepak Singh','STAFF',        NULL,    NULL, NULL, NULL),
+  ('civil.head','civilhead@rvce.edu.in','Campus@2026','Dr. Fatima Khan','STAFF',         NULL,    NULL, NULL, NULL),
+  ('viewer',   'viewer@rvce.edu.in',   'Campus@2026','Audit Viewer','VIEWER',         NULL,     NULL,    NULL, NULL),
+  ('nikhil',   'nikhileshnuthalapati@gmail.com','Campus@2026','Nikhilesh N','STUDENT','1RV24CS176',4,'A','HOSTEL_A'),
+  ('nitin',    'nitin.rvce@outlook.com','Campus@2026','Nitin Gowda R S','STUDENT',      '1RV24CS174',4,'A','HOSTEL_A')
+) AS v(username, email, plain_password, full_name, role, usn, semester, section, hostel_code)
+LEFT JOIN campus_building bl ON bl.building_code = v.hostel_code;
 
 -- Staff profiles for the STAFF-role users
 INSERT INTO staff (user_id, dept_id, designation, max_open_complaints, joined_on)
@@ -202,7 +203,13 @@ SELECT u.user_id, d.dept_id,
        DATE '2020-06-01'
 FROM app_user u
 JOIN department d ON d.dept_code = (
-       SELECT dept_code FROM department WHERE dept_id = u.dept_id)
+      CASE u.username
+        WHEN 'eee.head' THEN 'EEE'
+        WHEN 'it.head' THEN 'IT'
+        WHEN 'hostel.warden' THEN 'HOSTEL'
+        WHEN 'sec.officer' THEN 'SECURITY'
+        WHEN 'civil.head' THEN 'CIVIL'
+      END)
 WHERE u.role = 'STAFF';
 
 -- ---------------- Notifications enabled default ----------------

@@ -65,8 +65,8 @@ def _to_response(user: AppUser, db: Session):
         email=user.email,
         full_name=user.full_name,
         role=user.role,
-        dept_id=user.dept_id,
-        dept_name=_department_name(db, user.dept_id),
+        dept_id=staff_profile.dept_id if staff_profile else None,
+        dept_name=_department_name(db, staff_profile.dept_id) if staff_profile else None,
         staff_id=staff_profile.staff_id if staff_profile else None,
         usn=user.usn,
         is_active=user.is_active,
@@ -104,18 +104,26 @@ def register_student(db: Session, payload: RegisterRequest) -> AppUser:
     except PasswordTooLongError as exc:
         raise AuthError(str(exc), status_code=400) from exc
 
+    hostel_building_id = None
+    if payload.hostel_name:
+        from backend.models.campus import CampusBuilding
+        hostel = db.execute(
+            select(CampusBuilding).where(CampusBuilding.building_name == payload.hostel_name)
+        ).scalar_one_or_none()
+        if hostel:
+            hostel_building_id = hostel.building_id
+
     user = AppUser(
         username=username,
         email=email,
         password_hash=password_hash,
         full_name=payload.full_name.strip(),
         role=SELF_REGISTERABLE_ROLE,  # never client-controlled
-        dept_id=None,
         usn=payload.usn,
         phone=payload.phone,
         semester=payload.semester,
         section_name=payload.section_name,
-        hostel_name=payload.hostel_name,
+        hostel_building_id=hostel_building_id,
     )
     db.add(user)
 
@@ -186,11 +194,13 @@ def issue_tokens(user: AppUser, db: Session):
         select(Staff).where(Staff.user_id == user.user_id)
     ).scalar_one_or_none()
 
+    dept_id = staff_profile.dept_id if staff_profile else None
+
     access = create_access_token(
         user_id=user.user_id,
         role=user.role,
         username=user.username,
-        dept_id=user.dept_id,
+        dept_id=dept_id,
     )
     refresh = create_refresh_token(user.user_id)
 
@@ -216,11 +226,16 @@ def refresh_access_token(db: Session, refresh_token: str):
     if user is None or not user.is_active:
         raise AuthError("User account is no longer active", 401)
 
+    staff_profile = db.execute(
+        select(Staff).where(Staff.user_id == user.user_id)
+    ).scalar_one_or_none()
+    dept_id = staff_profile.dept_id if staff_profile else None
+
     access = create_access_token(
         user_id=user.user_id,
         role=user.role,
         username=user.username,
-        dept_id=user.dept_id,
+        dept_id=dept_id,
     )
     from backend.schemas.auth import TokenResponse
 

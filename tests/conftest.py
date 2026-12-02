@@ -114,7 +114,7 @@ def mongo_db():
     client.drop_database(TEST_DB_NAME)
 
 
-@pytest.fixture(scope="session")
+@ pytest.fixture(scope="session")
 def users(db_session_factory):
     """One user per role, created once per test session.
 
@@ -125,11 +125,13 @@ def users(db_session_factory):
     """
     from backend.models.people import AppUser, Staff
     from backend.models.reference import Department
+    from backend.models.campus import CampusBuilding
 
     session = db_session_factory()
     try:
         password = hash_password("Test@1234")
         dept = session.query(Department).filter(Department.dept_code == "CIVIL").one()
+        hostel = session.query(CampusBuilding).filter(CampusBuilding.building_code == "HOSTEL_A").one()
 
         created = {}
         for role in ("STUDENT", "STAFF", "ADMIN", "VIEWER"):
@@ -139,7 +141,7 @@ def users(db_session_factory):
                 password_hash=password,
                 full_name=f"Test {role}",
                 role=role,
-                dept_id=dept.dept_id if role in ("STAFF", "ADMIN") else None,
+                hostel_building_id=hostel.building_id if role == "STUDENT" else None,
             )
             session.add(user)
             session.flush()
@@ -150,6 +152,14 @@ def users(db_session_factory):
                 user_id=created["STAFF"].user_id,
                 dept_id=dept.dept_id,
                 designation="Test Engineer",
+            )
+        )
+        # Admin also needs a staff profile for permissions
+        session.add(
+            Staff(
+                user_id=created["ADMIN"].user_id,
+                dept_id=dept.dept_id,
+                designation="System Administrator",
             )
         )
         session.commit()

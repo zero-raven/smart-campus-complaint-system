@@ -25,6 +25,9 @@ from backend.models.base import Base
 
 class Department(Base):
     __tablename__ = "department"
+    __table_args__ = (
+        UniqueConstraint("dept_name", name="uq_department_name"),
+    )
 
     dept_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     dept_code: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
@@ -43,6 +46,9 @@ class Department(Base):
 
 class Category(Base):
     __tablename__ = "category"
+    __table_args__ = (
+        UniqueConstraint("category_name", name="uq_category_name"),
+    )
 
     category_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     category_code: Mapped[str] = mapped_column(String(40), unique=True, nullable=False)
@@ -59,6 +65,7 @@ class Priority(Base):
     __table_args__ = (
         CheckConstraint("priority_rank BETWEEN 1 AND 4", name="priority_rank_range"),
         CheckConstraint("sla_hours > 0", name="sla_hours_positive"),
+        UniqueConstraint("priority_name", name="uq_priority_name"),
     )
 
     priority_id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -73,6 +80,9 @@ class Priority(Base):
 
 class ComplaintStatus(Base):
     __tablename__ = "complaint_status"
+    __table_args__ = (
+        UniqueConstraint("status_name", name="uq_status_name"),
+    )
 
     status_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     status_code: Mapped[str] = mapped_column(String(30), unique=True, nullable=False)

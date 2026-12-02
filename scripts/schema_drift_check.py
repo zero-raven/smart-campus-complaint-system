@@ -27,7 +27,7 @@ def normalise(col: str) -> str:
 
 def main() -> int:
     inspector = inspect(engine)
-    db_tables = {normalise(t) for t in inspector.get_table_names() if t != "alembic_version"}
+    db_tables = {normalise(t) for t in inspector.get_table_names(schema="public") if t != "alembic_version"}
     orm_tables = {normalise(t) for t in Base.metadata.tables}
 
     problems: list[str] = []
@@ -42,7 +42,7 @@ def main() -> int:
     # Column-level comparison for every table present in both
     column_mismatches: list[str] = []
     for table in sorted(orm_tables & db_tables):
-        db_cols = {normalise(c["name"]) for c in inspector.get_columns(table)}
+        db_cols = {normalise(c["name"]) for c in inspector.get_columns(table, schema="public")}
         orm_cols = {normalise(c.name) for c in Base.metadata.tables[table].columns}
         only_db = sorted(db_cols - orm_cols)
         only_orm = sorted(orm_cols - db_cols)

@@ -1,6 +1,6 @@
 -- =====================================================================
 -- Smart Campus Complaint Management System
--- PostgreSQL relational schema (authoritative store), normalized to 3NF
+-- PostgreSQL relational schema (authoritative store), normalized to BCNF
 -- =====================================================================
 -- Convention:
 --   * Surrogate integer PKs everywhere (no dependency on mutable values)
@@ -8,6 +8,8 @@
 --     duplicated inside the complaint row (prevents transitive dependency)
 --   * ON DELETE RESTRICT on reference data; CASCADE only on child audit
 --     rows that cannot outlive their parent
+--   * Composite PKs where the relation is a genuine M:N (allowed_transition,
+--     complaint_tag_map) or a natural key is enforced (feedback)
 -- =====================================================================
 
 BEGIN;
@@ -80,7 +82,34 @@ COMMENT ON TABLE allowed_transition IS
     'Status state machine as data. required_role names the minimum role permitted.';
 
 -- ---------------------------------------------------------------------
--- 2. Identity and people
+-- 2. Physical campus assets (adds depth to the ER model)
+-- ---------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS campus_building (
+    building_id   SERIAL PRIMARY KEY,
+    building_code VARCHAR(20)  NOT NULL UNIQUE,
+    building_name VARCHAR(120) NOT NULL,
+    building_type VARCHAR(30)  NOT NULL
+                   CHECK (building_type IN ('ACADEMIC','HOSTEL','ADMIN','LAB','SPORTS','MESS','OTHER')),
+    floors        SMALLINT CHECK (floors > 0),
+    dept_id       INTEGER REFERENCES department(dept_id) ON DELETE SET NULL,
+    is_active     BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS campus_location (
+    location_id   SERIAL PRIMARY KEY,
+    building_id   INTEGER NOT NULL REFERENCES campus_building(building_id) ON DELETE CASCADE,
+    location_type VARCHAR(30) NOT NULL
+                 CHECK (location_type IN ('ROOM','LAB','CORRIDOR','WASHROOM','STAIRCASE','COMMON','OTHER')),
+    floor_no      SMALLINT,
+    room_number   VARCHAR(20),
+    landmark      VARCHAR(120)
+);
+COMMENT ON TABLE campus_location IS
+    'Precise place a complaint refers to. Normalized out of complaint.location text.';
+
+-- ---------------------------------------------------------------------
+-- 3. Identity and people
 -- ---------------------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS app_user (
@@ -91,18 +120,18 @@ CREATE TABLE IF NOT EXISTS app_user (
     full_name     VARCHAR(120) NOT NULL,
     role          VARCHAR(20)  NOT NULL
                   CHECK (role IN ('STUDENT','STAFF','ADMIN','VIEWER')),
-    dept_id       INTEGER REFERENCES department(dept_id) ON DELETE SET NULL,
     usn           VARCHAR(30) UNIQUE,
     phone         VARCHAR(20),
     semester      SMALLINT,
     section_name  VARCHAR(20),
-    hostel_name   VARCHAR(40),
+    hostel_building_id INTEGER REFERENCES campus_building(building_id) ON DELETE SET NULL,
     is_active     BOOLEAN      NOT NULL DEFAULT TRUE,
     last_login_at TIMESTAMPTZ,
     created_at    TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 COMMENT ON TABLE app_user IS
-    'Single identity table for all roles. Staff details live in the staff subtype.';
+    'Single identity table for all roles. Staff details live in the staff subtype.
+     Student profile fields (usn, semester, section_name, hostel_building_id) are NULL for non-students.';
 COMMENT ON COLUMN app_user.role IS
     'Coarse role; fine-grained permission checks are in core/permissions.py.';
 
@@ -117,10 +146,11 @@ CREATE TABLE IF NOT EXISTS staff (
     joined_on           DATE
 );
 COMMENT ON TABLE staff IS
-    'Subtype of app_user. 1:0..1 - a staff member is a user with a resolver profile.';
+    'Subtype of app_user. 1:0..1 - a staff member is a user with a resolver profile.
+     Department and active flag live only here, not in app_user.';
 
 -- ---------------------------------------------------------------------
--- 3. NLP configuration and the rule engine
+-- 4. NLP configuration and the rule engine
 -- ---------------------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS ml_model (
@@ -363,12 +393,12 @@ CREATE TABLE IF NOT EXISTS outbox (
     payload      JSONB NOT NULL,
     attempts     SMALLINT NOT NULL DEFAULT 0,
     last_error   TEXT,
-    published    BOOLEAN NOT NULL DEFAULT FALSE,
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     published_at TIMESTAMPTZ
 );
 COMMENT ON TABLE outbox IS
-    'Written in the same transaction as the complaint mutation, then relayed to MongoDB.';
+    'Written in the same transaction as the complaint mutation, then relayed to MongoDB.
+     published = published_at IS NOT NULL (derived, not stored).';
 
 -- ---------------------------------------------------------------------
 -- 7. Indexes
@@ -386,7 +416,7 @@ CREATE INDEX IF NOT EXISTS ix_history_complaint   ON status_history(complaint_id
 CREATE INDEX IF NOT EXISTS ix_assignment_complaint ON assignment(complaint_id, assigned_at);
 CREATE INDEX IF NOT EXISTS ix_notification_user   ON notification(user_id, is_read, created_at DESC);
 CREATE INDEX IF NOT EXISTS ix_escalation_complaint ON complaint_escalation(complaint_id);
-CREATE INDEX IF NOT EXISTS ix_outbox_unpublished  ON outbox(created_at) WHERE published = FALSE;
+CREATE INDEX IF NOT EXISTS ix_outbox_unpublished  ON outbox(created_at) WHERE published_at IS NULL;
 CREATE INDEX IF NOT EXISTS ix_staff_dept          ON staff(dept_id, is_active);
 CREATE INDEX IF NOT EXISTS ix_user_role           ON app_user(role, is_active);
 CREATE INDEX IF NOT EXISTS ix_audit_actor         ON audit_log(actor_id, occurred_at DESC);
@@ -403,5 +433,18 @@ CREATE INDEX IF NOT EXISTS ix_complaint_fts ON complaint
 -- Only one active model at a time
 CREATE UNIQUE INDEX IF NOT EXISTS ux_ml_model_active
     ON ml_model (is_active) WHERE is_active = TRUE;
+
+-- Natural key for campus_location (F2)
+CREATE UNIQUE INDEX IF NOT EXISTS ux_campus_location_natural
+    ON campus_location (building_id, floor_no, room_number) NULLS NOT DISTINCT;
+
+-- Enforced name uniqueness (F3)
+CREATE UNIQUE INDEX IF NOT EXISTS uq_department_name    ON department (dept_name);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_category_name      ON category (category_name);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_priority_name      ON priority (priority_name);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_status_name        ON complaint_status (status_name);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_building_name      ON campus_building (building_name);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_attachment_ref     ON attachment (storage_ref);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_model_artifact     ON ml_model (artifact_path);
 
 COMMIT;

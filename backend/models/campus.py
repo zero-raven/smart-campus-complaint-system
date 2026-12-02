@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Integer, SmallInteger, String
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Integer, SmallInteger, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.models.base import Base
@@ -15,6 +15,7 @@ class CampusBuilding(Base):
             "building_type IN ('ACADEMIC','HOSTEL','ADMIN','LAB','SPORTS','MESS','OTHER')",
             name="valid_building_type",
         ),
+        UniqueConstraint("building_name", name="uq_building_name"),
     )
 
     building_id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -30,6 +31,9 @@ class CampusBuilding(Base):
     locations = relationship(
         "CampusLocation", back_populates="building", cascade="all, delete-orphan"
     )
+    hostel_students = relationship(
+        "AppUser", back_populates="hostel_building", foreign_keys="AppUser.hostel_building_id"
+    )
 
 
 class CampusLocation(Base):
@@ -39,6 +43,7 @@ class CampusLocation(Base):
             "location_type IN ('ROOM','LAB','CORRIDOR','WASHROOM','STAIRCASE','COMMON','OTHER')",
             name="valid_location_type",
         ),
+        UniqueConstraint("building_id", "floor_no", "room_number", name="ux_campus_location_natural", postgresql_nulls_not_distinct=True),
     )
 
     location_id: Mapped[int] = mapped_column(Integer, primary_key=True)

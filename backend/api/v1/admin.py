@@ -176,10 +176,13 @@ def list_users(
     db: Session = Depends(get_db),
     _: object = Depends(require_permission(Action.MANAGE_USERS)),
 ):
-    stmt = select(AppUser)
+    stmt = (
+        select(AppUser, Staff.dept_id)
+        .outerjoin(Staff, Staff.user_id == AppUser.user_id)
+    )
     if role:
         stmt = stmt.where(AppUser.role == role)
-    rows = db.execute(stmt.order_by(AppUser.user_id)).scalars().all()
+    rows = db.execute(stmt.order_by(AppUser.user_id)).all()
 
     return [
         {
@@ -188,12 +191,12 @@ def list_users(
             "email": u.email,
             "full_name": u.full_name,
             "role": u.role,
-            "dept_id": u.dept_id,
+            "dept_id": dept_id,
             "usn": u.usn,
             "is_active": u.is_active,
             "last_login_at": u.last_login_at.isoformat() if u.last_login_at else None,
         }
-        for u in rows
+        for u, dept_id in rows
     ]
 
 
@@ -226,12 +229,11 @@ def create_user(
         password_hash=hash_password(payload.password),
         full_name=payload.full_name,
         role=payload.role,
-        dept_id=payload.dept_id,
     )
     db.add(user)
     db.flush()
 
-    if payload.role == "STAFF":
+    if payload.role in ("STAFF", "ADMIN"):
         db.add(
             Staff(
                 user_id=user.user_id,

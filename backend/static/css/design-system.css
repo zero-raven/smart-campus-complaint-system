@@ -639,7 +639,7 @@ body::before {
   line-height: 1.7;
 }
 #complaint-detail dl dt {
-  color: var(--text-secondary);
+  color: var(--text-primary);
   font-weight: 500;
 }
 #complaint-detail dl dd {
@@ -647,6 +647,21 @@ body::before {
 }
 #complaint-detail .text-muted {
   color: var(--text-muted) !important;
+}
+#complaint-detail label {
+  color: var(--text-primary) !important;
+}
+#complaint-detail .form-label {
+  color: var(--text-primary) !important;
+}
+#complaint-detail .form-text {
+  color: var(--text-secondary) !important;
+}
+#complaint-detail .card-header {
+  color: var(--text-primary);
+}
+#complaint-detail .badge {
+  color: var(--text-primary);
 }
 
 /* Timeline readability */
@@ -677,6 +692,22 @@ body::before {
 #complaint-detail p.text-secondary,
 #timeline p.text-secondary {
   color: var(--text-secondary) !important;
+}
+
+/* Skeleton loading for detail page */
+#complaint-detail-skeleton .card-skeleton {
+  min-height: 120px;
+}
+
+/* Quick Actions card */
+#quick-actions-card .card-header {
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border);
+  padding: var(--space-3) var(--space-4);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: var(--text-primary);
 }
 
 /* Chart containers - align to bottom */

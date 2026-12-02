@@ -8,12 +8,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.core.database import get_db
-from backend.core.deps import get_current_user
+from backend.core.deps import get_current_user, require_permission
 from backend.core.mongo import get_database
 from backend.models.complaint import MLModel
 from backend.models.people import AppUser
 from backend.services import ml_service as ml_module
 from backend.services import rule_engine
+from backend.core.permissions import Action
 
 router = APIRouter(prefix="/ml", tags=["ml"])
 
@@ -128,3 +129,37 @@ def reload_rules(db: Session = Depends(get_db), user: AppUser = Depends(get_curr
     """Force an immediate reload of triage rules from PostgreSQL."""
     rules = rule_engine.load_rules(db, force=True)
     return {"detail": "Rules reloaded", "rule_count": rules.size}
+
+
+@router.post("/retrain")
+def retrain_model(
+    db: Session = Depends(get_db),
+    user: AppUser = Depends(get_current_user),
+    _: object = Depends(require_permission(Action.MANAGE_ML)),
+):
+    """Trigger ML model retraining via the training script.
+    
+    This runs the training in the background. The model will be registered
+    and activated upon completion.
+    """
+    import subprocess
+    import sys
+    from pathlib import Path
+    
+    project_root = Path(__file__).resolve().parents[3]
+    train_script = project_root / "ml" / "train.py"
+    
+    if not train_script.exists():
+        raise HTTPException(status_code=404, detail="Training script not found")
+    
+    try:
+        # Run training as background process
+        subprocess.Popen(
+            [sys.executable, str(train_script)],
+            cwd=project_root,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        return {"detail": "Model retraining started in background. Check models list for new version."}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to start retraining: {exc}") from exc

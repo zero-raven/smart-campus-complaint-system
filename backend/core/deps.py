@@ -133,7 +133,7 @@ def get_user_context(user: AppUser = Depends(get_current_user), db: Session = De
     return UserContext(
         user_id=user.user_id,
         role=user.role,
-        dept_id=user.dept_id,
+        dept_id=staff_profile.dept_id if staff_profile else None,
         staff_id=staff_profile.staff_id if staff_profile else None,
         username=user.username,
     )
@@ -147,7 +147,7 @@ def get_user_context_from_cookie(user: AppUser = Depends(get_current_user_from_c
     return UserContext(
         user_id=user.user_id,
         role=user.role,
-        dept_id=user.dept_id,
+        dept_id=staff_profile.dept_id if staff_profile else None,
         staff_id=staff_profile.staff_id if staff_profile else None,
         username=user.username,
     )
@@ -171,7 +171,7 @@ def get_user_context_flexible(
     return UserContext(
         user_id=user.user_id,
         role=user.role,
-        dept_id=user.dept_id,
+        dept_id=staff_profile.dept_id if staff_profile else None,
         staff_id=staff_profile.staff_id if staff_profile else None,
         username=user.username,
     )

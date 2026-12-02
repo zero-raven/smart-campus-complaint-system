@@ -47,6 +47,7 @@ class Action(str, Enum):
     MANAGE_USERS = "manage_users"
     MANAGE_RULES = "manage_rules"
     MANAGE_MODELS = "manage_models"
+    MANAGE_ML = "manage_ml"
     VIEW_AUDIT_LOG = "view_audit_log"
 
 
@@ -81,6 +82,7 @@ PERMISSION_MATRIX: dict[Role, dict[Action, Scope]] = {
         Action.MANAGE_USERS: Scope.NONE,
         Action.MANAGE_RULES: Scope.NONE,
         Action.MANAGE_MODELS: Scope.NONE,
+        Action.MANAGE_ML: Scope.NONE,
         Action.VIEW_AUDIT_LOG: Scope.NONE,
     },
     Role.STAFF: {
@@ -98,6 +100,7 @@ PERMISSION_MATRIX: dict[Role, dict[Action, Scope]] = {
         Action.MANAGE_USERS: Scope.NONE,
         Action.MANAGE_RULES: Scope.NONE,
         Action.MANAGE_MODELS: Scope.NONE,
+        Action.MANAGE_ML: Scope.NONE,
         Action.VIEW_AUDIT_LOG: Scope.NONE,
     },
     Role.ADMIN: {
@@ -115,6 +118,7 @@ PERMISSION_MATRIX: dict[Role, dict[Action, Scope]] = {
         Action.MANAGE_USERS: Scope.ALL,
         Action.MANAGE_RULES: Scope.ALL,
         Action.MANAGE_MODELS: Scope.ALL,
+        Action.MANAGE_ML: Scope.ALL,
         Action.VIEW_AUDIT_LOG: Scope.ALL,
     },
     Role.VIEWER: {
@@ -132,6 +136,7 @@ PERMISSION_MATRIX: dict[Role, dict[Action, Scope]] = {
         Action.MANAGE_USERS: Scope.NONE,
         Action.MANAGE_RULES: Scope.NONE,
         Action.MANAGE_MODELS: Scope.NONE,
+        Action.MANAGE_ML: Scope.NONE,
         Action.VIEW_AUDIT_LOG: Scope.ALL,
     },
 }
