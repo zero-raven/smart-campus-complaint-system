@@ -14,7 +14,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from backend.core.database import get_db
-from backend.core.deps import get_current_user
+from backend.core.deps import get_current_user, get_user_context
 from backend.core.permissions import Action, UserContext, is_allowed, scope_for, Scope
 from backend.core.mongo import get_database
 from backend.models.complaint import Complaint
@@ -47,7 +47,7 @@ def _guard(context: UserContext) -> None:
 
 
 @router.get("/summary")
-def summary(db: Session = Depends(get_db), context: UserContext = Depends(get_current_user)):
+def summary(db: Session = Depends(get_db), context: UserContext = Depends(get_user_context)):
     """KPI cards: totals, open/closed split, resolution rate, avg resolution time."""
     _guard(context)
     where_clause, _ = _scope_clause(context)
@@ -99,7 +99,7 @@ def summary(db: Session = Depends(get_db), context: UserContext = Depends(get_cu
 
 
 @router.get("/breakdown")
-def breakdown(db: Session = Depends(get_db), context: UserContext = Depends(get_current_user)):
+def breakdown(db: Session = Depends(get_db), context: UserContext = Depends(get_user_context)):
     """Counts grouped by category, priority, department and status."""
     _guard(context)
     where_clause, _ = _scope_clause(context)
@@ -125,7 +125,7 @@ def breakdown(db: Session = Depends(get_db), context: UserContext = Depends(get_
 
 
 @router.get("/performance")
-def performance(db: Session = Depends(get_db), context: UserContext = Depends(get_current_user)):
+def performance(db: Session = Depends(get_db), context: UserContext = Depends(get_user_context)):
     """Per-department SLA attainment and volume, for the admin performance view."""
     if not is_allowed(context.role, Action.VIEW_ALL_DASHBOARD):
         raise HTTPException(
@@ -170,7 +170,7 @@ def performance(db: Session = Depends(get_db), context: UserContext = Depends(ge
 def trends(
     days: int = Query(default=30, ge=1, le=365),
     db: Session = Depends(get_db),
-    context: UserContext = Depends(get_current_user),
+    context: UserContext = Depends(get_user_context),
 ):
     """Daily submission vs resolution counts over a time window."""
     _guard(context)
@@ -204,7 +204,7 @@ def trends(
 
 
 @router.get("/hybrid-stats")
-def hybrid_stats(db: Session = Depends(get_db), context: UserContext = Depends(get_current_user)):
+def hybrid_stats(db: Session = Depends(get_db), context: UserContext = Depends(get_user_context)):
     """Evidence of the hybrid design: row counts in each store."""
     _guard(context)
 

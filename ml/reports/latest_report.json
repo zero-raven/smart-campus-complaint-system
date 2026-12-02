@@ -1,5 +1,5 @@
 {
-  "version": "v1_linearsvc_calibrated_202611290434",
+  "version": "v1_linearsvc_calibrated_202612021518",
   "selected_model": "LinearSVC_calibrated",
   "selection_metric": "macro_f1",
   "dataset": {
@@ -284,5 +284,5 @@
       30
     ]
   ],
-  "trained_at": "2026-11-29T04:34:00.453370+00:00"
+  "trained_at": "2026-12-02T15:18:57.930019+00:00"
 }
