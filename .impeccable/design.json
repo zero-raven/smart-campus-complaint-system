@@ -115,6 +115,62 @@
           "oklch(80% 0.08 24)",
           "oklch(95% 0.021 24)"
         ]
+      },
+      "surface-hover": {
+        "role": "neutral",
+        "displayName": "Hovered workspace surface",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(25% 0 0)",
+          "oklch(35% 0 0)",
+          "oklch(45% 0 0)",
+          "oklch(55% 0 0)",
+          "oklch(65% 0 0)",
+          "oklch(80% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "status-info": {
+        "role": "secondary",
+        "displayName": "Informational status or medium priority",
+        "tonalRamp": [
+          "oklch(15% 0.014 255)",
+          "oklch(25% 0.025 255)",
+          "oklch(35% 0.040 255)",
+          "oklch(45% 0.055 255)",
+          "oklch(55% 0.069 255)",
+          "oklch(65% 0.079 255)",
+          "oklch(80% 0.063 255)",
+          "oklch(95% 0.020 255)"
+        ]
+      },
+      "status-progress": {
+        "role": "secondary",
+        "displayName": "In progress or high priority",
+        "tonalRamp": [
+          "oklch(15% 0.014 78)",
+          "oklch(25% 0.029 78)",
+          "oklch(35% 0.047 78)",
+          "oklch(45% 0.065 78)",
+          "oklch(55% 0.078 78)",
+          "oklch(65% 0.093 78)",
+          "oklch(80% 0.082 78)",
+          "oklch(95% 0.025 78)"
+        ]
+      },
+      "status-completed": {
+        "role": "secondary",
+        "displayName": "Resolved or low priority",
+        "tonalRamp": [
+          "oklch(15% 0.013 152)",
+          "oklch(25% 0.025 152)",
+          "oklch(35% 0.043 152)",
+          "oklch(45% 0.058 152)",
+          "oklch(55% 0.070 152)",
+          "oklch(65% 0.078 152)",
+          "oklch(80% 0.062 152)",
+          "oklch(95% 0.022 152)"
+        ]
       }
     },
     "typographyMeta": {
@@ -135,6 +191,18 @@
       {
         "name": "mobile",
         "value": "480px"
+      },
+      {
+        "name": "workspace-summaries",
+        "value": "46rem"
+      },
+      {
+        "name": "workspace-sidebar",
+        "value": "992px"
+      },
+      {
+        "name": "workspace-split",
+        "value": "1200px"
       }
     ],
     "motion": [
@@ -142,6 +210,11 @@
         "name": "auth-grid-refresh",
         "value": "40ms",
         "purpose": "Minimum interval between decorative grid redraws. The grid pauses in hidden tabs and stays static with reduced motion."
+      },
+      {
+        "name": "workspace-account-menu",
+        "value": "120ms",
+        "purpose": "Account dropdown entry and exit. Reduced motion updates the state immediately."
       }
     ]
   },
@@ -196,7 +269,11 @@
       "Off-white action buttons, underlined white links, and muted supporting text.",
       "A dotted backdrop on authentication, with a static treatment for reduced motion."
     ],
-    "rules": [],
+    "rules": [
+      "Use locally hosted Inter, flat panels, and compact data rows in the authenticated workspace.",
+      "Show status colors with text labels and horizontal chart bars with accessible count lists.",
+      "Keep feedback next to the affected operation and preserve focus across dialogs."
+    ],
     "dos": [
       "Do use the shared Inter font and monochrome tokens on every page redesigned from now on.",
       "Do use product language and preserve account fields people need, including USN.",

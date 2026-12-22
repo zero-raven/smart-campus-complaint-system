@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Button as MovingBorderButton } from "./components/moving-border";
 import { ShimmerButton } from "./components/shimmer-button";
 import { Spotlight } from "./components/spotlight-new";
+import SwarmCursor from "./components/SwarmCursor";
 import { TextGenerateEffect } from "./components/text-generate-effect";
 import { TextHoverEffect } from "./components/text-hover-effect";
 import "./homepage.css";
@@ -14,13 +16,20 @@ const spotlight = {
 };
 
 const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+const pointerPreference = window.matchMedia("(hover: hover) and (pointer: fine)");
 function subscribeToMotionPreference(listener) {
   motionPreference.addEventListener("change", listener);
   return () => motionPreference.removeEventListener("change", listener);
 }
 
+function subscribeToPointerPreference(listener) {
+  pointerPreference.addEventListener("change", listener);
+  return () => pointerPreference.removeEventListener("change", listener);
+}
+
 function Hero({ title, description, signIn, signUp }) {
   const reduceMotion = useSyncExternalStore(subscribeToMotionPreference, () => motionPreference.matches);
+  const finePointer = useSyncExternalStore(subscribeToPointerPreference, () => pointerPreference.matches);
   if (reduceMotion) {
     return (
       <>
@@ -36,6 +45,11 @@ function Hero({ title, description, signIn, signUp }) {
 
   return (
     <>
+      {finePointer && createPortal(
+        <SwarmCursor className="home-swarm" aria-hidden="true" color="#ededed" accentColor="#a0a0a0"
+          count={550} size={2.5} idle="hide" intro={false} />,
+        document.body,
+      )}
       <div className="home-spotlight" aria-hidden="true"><Spotlight {...spotlight} /></div>
       <h1 className="home-heading">
         <span className="sr-only">{title}</span>

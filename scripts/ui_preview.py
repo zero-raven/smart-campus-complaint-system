@@ -16,7 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import JSONResponse
 
 from backend.core.permissions import (
-    Action, Role, Scope, UserContext, can_mutate_complaint, can_view_complaint, require_action, scope_for,
+    Action, Role, Scope, UserContext, can_mutate_complaint, can_view_complaint, is_allowed, require_action, scope_for,
 )
 from backend.schemas.auth import LoginRequest, RefreshRequest, RegisterRequest, TokenResponse, UserResponse
 from backend.schemas.complaint import (
@@ -93,6 +93,7 @@ def create_app(scenario="normal"):
     app = FastAPI(title="Smart Campus UI Preview")
     templates = Jinja2Templates(directory=str(ROOT / "backend" / "templates"))
     templates.env.globals["app_name"] = "Smart Campus Complaint Management System"
+    templates.env.globals.update(workspace_allowed=is_allowed, WorkspaceAction=Action)
     app.mount("/static", StaticFiles(directory=ROOT / "backend" / "static"), name="static")
     api = APIRouter(prefix="/api/v1")
 

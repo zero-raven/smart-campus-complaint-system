@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
@@ -15,6 +16,7 @@ export default defineConfig({
     rollupOptions: {
       input: localPath("./src/homepage.jsx"),
       output: {
+        banner: `/*! @license React Bits Swarm Cursor\n${readFileSync(localPath("./React-Bits-LICENSE.md"), "utf8").trim()}\n*/`,
         entryFileNames: "homepage.js",
         assetFileNames: "[name][extname]",
       },

@@ -2,96 +2,38 @@
 {% block title %}Dashboard · {{ app_name }}{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+<div class="page-header">
   <div>
-    <h1 class="page-title">Analytical dashboard</h1>
-    <p class="text-secondary small mb-0" style="color: var(--text-secondary);">Aggregated from PostgreSQL, with activity volume from MongoDB.</p>
+    <h1>Dashboard</h1>
+    <p>{% if role == "STAFF" %}Complaint activity for {{ user.dept_name or "your department" }}.{% else %}Campus-wide complaint activity.{% endif %}</p>
   </div>
+  <button class="btn btn-secondary" id="refresh-dashboard" type="button">Refresh dashboard</button>
 </div>
+<div id="dashboard-feedback" role="status" class="mb-3"></div>
 
-<div class="row g-2 g-md-3 mb-4" id="kpi-cards">
-  <div class="col-12">
-    <div class="card-skeleton" style="height: 100px;"></div>
-  </div>
-  <div class="col-12">
-    <div class="card-skeleton" style="height: 100px;"></div>
-  </div>
-  <div class="col-12">
-    <div class="card-skeleton" style="height: 100px;"></div>
-  </div>
-  <div class="col-12">
-    <div class="card-skeleton" style="height: 100px;"></div>
-  </div>
-  <div class="col-12">
-    <div class="card-skeleton" style="height: 100px;"></div>
-  </div>
-  <div class="col-12">
-    <div class="card-skeleton" style="height: 100px;"></div>
-  </div>
-</div>
+<section class="card mb-4" aria-label="Complaint metrics">
+  <dl id="dashboard-metrics" class="metric-strip mb-0" aria-busy="true">
+    {% for key, label in [("total_complaints", "Total complaints"), ("open_complaints", "Open"), ("resolved_complaints", "Completed"), ("resolution_rate", "Completion rate"), ("avg_resolution_hours", "Avg. resolution time")] %}
+    <div><dt>{{ label }}</dt><dd id="metric-{{ key }}">—</dd></div>
+    {% endfor %}
+  </dl>
+  <p class="metric-note text-secondary small mb-0">Completed includes resolved, closed, and rejected complaints.</p>
+</section>
 
-<div class="row g-3">
-  <div class="col-12 col-lg-6">
-    <div class="card h-100">
-      <div class="card-header d-flex justify-content-between align-items-center" style="color: var(--text-primary);">
-        <span>Complaints by category</span>
-        <button class="btn btn-ghost btn-sm" id="refresh-category">Refresh</button>
-      </div>
-      <div class="card-body" style="color: var(--text-primary);">
-        <div class="chart-wrap"><canvas id="chart-category"></canvas></div>
-      </div>
+<div class="chart-grid" id="dashboard-breakdown" aria-busy="true">
+  {% for key, label in [("status", "Status"), ("priority", "Priority"), ("category", "Category"), ("department", "Department")] %}
+  <section class="card" aria-labelledby="chart-heading-{{ key }}">
+    <div class="card-header"><h2 id="chart-heading-{{ key }}">By {{ label|lower }}</h2></div>
+    <div class="card-body">
+      <p class="chart-state text-secondary mb-0" id="chart-state-{{ key }}">Loading counts…</p>
+      <div class="chart-wrap" hidden><canvas id="chart-{{ key }}" aria-hidden="true"></canvas></div>
+      <details class="chart-data" id="chart-data-{{ key }}" hidden>
+        <summary>View {{ label|lower }} counts</summary>
+        <dl class="chart-counts mb-0"></dl>
+      </details>
     </div>
-  </div>
-
-  <div class="col-12 col-lg-6">
-    <div class="card h-100">
-      <div class="card-header d-flex justify-content-between align-items-center" style="color: var(--text-primary);">
-        <span>Complaints by status</span>
-        <button class="btn btn-ghost btn-sm" id="refresh-status">Refresh</button>
-      </div>
-      <div class="card-body" style="color: var(--text-primary);">
-        <div class="chart-wrap"><canvas id="chart-status"></canvas></div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-12 col-lg-6">
-    <div class="card h-100">
-      <div class="card-header d-flex justify-content-between align-items-center" style="color: var(--text-primary);">
-        <span>Complaints by priority</span>
-        <button class="btn btn-ghost btn-sm" id="refresh-priority">Refresh</button>
-      </div>
-      <div class="card-body" style="color: var(--text-primary);">
-        <div class="chart-wrap"><canvas id="chart-priority"></canvas></div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-12 col-lg-6">
-    <div class="card h-100">
-      <div class="card-header d-flex justify-content-between align-items-center" style="color: var(--text-primary);">
-        <span>Load by department</span>
-        <button class="btn btn-ghost btn-sm" id="refresh-dept">Refresh</button>
-      </div>
-      <div class="card-body" style="color: var(--text-primary);">
-        <div class="chart-wrap"><canvas id="chart-department"></canvas></div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-12">
-    <div class="card">
-      <div class="card-header d-flex justify-content-between align-items-center" style="color: var(--text-primary);">
-        <span>Hybrid storage</span>
-        <button class="btn btn-ghost btn-sm" id="refresh-hybrid">Refresh</button>
-      </div>
-      <div class="card-body" style="color: var(--text-primary);">
-        <div class="row g-3" id="hybrid-cards">
-          <div class="col-12 small" style="color: var(--text-secondary);">Loading&hellip;</div>
-        </div>
-      </div>
-    </div>
-  </div>
+  </section>
+  {% endfor %}
 </div>
 {% endblock %}
 

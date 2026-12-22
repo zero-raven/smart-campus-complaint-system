@@ -1,319 +1,121 @@
-/* Dashboard charts (Chart.js).
- *
- * Responsive notes:
- *  - maintainAspectRatio:false plus a fixed-height .chart-wrap parent. A
- *    canvas with Chart.js's default aspect ratio grows taller than a phone
- *    viewport and pushes the page into a long scroll.
- *  - Long category labels are truncated and angled; Chart.js otherwise draws
- *    them overlapping on a narrow canvas.
- *  - Charts are rebuilt on resize so they re-fit after an orientation change.
- */
-
-const cards = document.getElementById("kpi-cards");
-const hybridCards = document.getElementById("hybrid-cards");
-
-// Design system palette - premium dark with teal primary
-const PALETTE = [
-  "#2ec4b6",  // Primary teal
-  "#3b82f6",  // Accent blue
-  "#10b981",  // Success green
-  "#f59e0b",  // Warning amber
-  "#ef4444",  // Danger red
-  "#06b6d4",  // Info cyan
-  "#8b5cf6",  // Purple
-  "#ec4899",  // Pink
-];
-
-const CHART_TEXT_COLOR = "#e6e8eb"; // Light text for dark theme
-const CHART_GRID_COLOR = "rgba(255, 255, 255, 0.05)";
-
-// Gradient backgrounds for bar charts
-const BAR_GRADIENTS = {
-  teal: null, // Will be created per chart
-  blue: null,
-  amber: null,
-  red: null,
+/* Dashboard summary and count breakdowns. */
+const metrics = document.getElementById("dashboard-metrics");
+const breakdown = document.getElementById("dashboard-breakdown");
+const refresh = document.getElementById("refresh-dashboard");
+const dashboardFeedback = document.getElementById("dashboard-feedback");
+const dimensions = ["status", "priority", "category", "department"];
+const charts = {};
+const colors = {
+  Submitted: "#a0a0a0", Triaged: "#a0bbdb", Assigned: "#a0bbdb", "In progress": "#dbbd85",
+  Resolved: "#a5c9b1", Closed: "#a0a0a0", Rejected: "#d59f9f",
+  Low: "#a5c9b1", Medium: "#a0bbdb", High: "#dbbd85", Critical: "#d59f9f",
 };
 
-function truncate(label, max = 18) {
-  const text = String(label ?? "");
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+function showMetrics(summary) {
+  for (const cell of metrics.querySelectorAll("dd")) {
+    const key = cell.id.slice("metric-".length);
+    const value = summary[key];
+    const suffix = key === "resolution_rate" ? "%" : key === "avg_resolution_hours" ? " h" : "";
+    cell.textContent = value == null ? "—" : value.toLocaleString() + suffix;
+  }
 }
 
-function chartFontSize() {
-  // Chart.js defaults are tuned for desktop; shrink them on small screens.
-  return window.innerWidth < 576 ? 10 : 12;
+function wrapChartLabel(label) {
+  const lines = [""];
+  for (const word of label.split(" ")) {
+    const index = lines.length - 1;
+    if (lines[index] && lines[index].length + word.length > 18) lines.push(word);
+    else lines[index] = [lines[index], word].filter(Boolean).join(" ");
+  }
+  return lines;
 }
 
-function createGradient(ctx, color) {
-  const gradient = ctx.createLinearGradient(0, 0, 0, 280);
-  gradient.addColorStop(0, color);
-  gradient.addColorStop(1, "rgba(0,0,0,0)");
-  return gradient;
-}
+function showBreakdown(key, rows) {
+  charts[key]?.destroy();
+  delete charts[key];
+  const canvas = document.getElementById(`chart-${key}`);
+  const wrapper = canvas.parentElement;
+  const state = document.getElementById(`chart-state-${key}`);
+  const data = document.getElementById(`chart-data-${key}`);
+  wrapper.hidden = true;
+  state.hidden = false;
+  data.hidden = true;
+  if (!rows?.length) {
+    state.textContent = "No complaints in this breakdown.";
+    return;
+  }
 
-function makeBarChart(canvasId, rows, color) {
-  const canvas = document.getElementById(canvasId);
-  if (!canvas || !rows.length) return null;
-
-  const ctx = canvas.getContext("2d");
-  const gradient = createGradient(ctx, color);
-
-  return new Chart(canvas, {
+  const labels = rows.map(({label}) => {
+    if (key === "status") return STATUS_LABELS[label] || label || "Unspecified";
+    if (key === "priority" && label) return label[0] + label.slice(1).toLowerCase();
+    return label || "Unspecified";
+  });
+  data.querySelector("dl").innerHTML = rows.map((row, index) =>
+    `<div><dt>${esc(labels[index])}</dt><dd>${esc(row.count.toLocaleString())}</dd></div>`,
+  ).join("");
+  data.hidden = false;
+  if (!window.Chart) {
+    state.textContent = "Chart unavailable. Counts are shown below.";
+    data.open = true;
+    return;
+  }
+  state.hidden = true;
+  const wrapped = labels.map(wrapChartLabel);
+  wrapper.hidden = false;
+  wrapper.style.height = `${48 + rows.length * Math.max(34, Math.max(...wrapped.map(lines => lines.length)) * 14 + 12)}px`;
+  charts[key] = new Chart(canvas, {
     type: "bar",
     data: {
-      labels: rows.map((d) => truncate(d.label)),
-      datasets: [
-        {
-          label: "Complaints",
-          data: rows.map((d) => d.count),
-          backgroundColor: gradient,
-          borderColor: color,
-          borderWidth: 0,
-          borderRadius: 6,
-          borderSkipped: false,
-        },
-      ],
+      labels: wrapped,
+      datasets: [{
+        data: rows.map(row => row.count),
+        backgroundColor: labels.map(label => colors[label] || "#bfbfbf"),
+        maxBarThickness: 18,
+        borderRadius: 2,
+      }],
     },
     options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      indexAxis: window.innerWidth < 576 ? "y" : "x",
-      animation: {
-        duration: 800,
-        easing: "easeOutQuart",
-      },
-      interaction: {
-        mode: "index",
-        intersect: false,
-      },
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          backgroundColor: "rgba(10,12,16,0.95)",
-          titleColor: CHART_TEXT_COLOR,
-          bodyColor: CHART_TEXT_COLOR,
-          borderColor: "rgba(46,196,182,0.3)",
-          borderWidth: 1,
-          padding: 12,
-          cornerRadius: 8,
-          callbacks: {
-            title: (items) => rows[items[0].dataIndex].label,
-            label: (item) => `${item.dataset.label}: ${item.raw}`,
-          },
-        },
-      },
+      indexAxis: "y", responsive: true, maintainAspectRatio: false, animation: false,
+      layout: {padding: {left: 4}},
+      font: {family: "Inter, sans-serif"},
+      plugins: {legend: {display: false}, tooltip: {callbacks: {title: items => labels[items[0].dataIndex]}}},
       scales: {
-        x: {
-          grid: { display: window.innerWidth >= 576, color: CHART_GRID_COLOR },
-          ticks: { font: { size: chartFontSize(), color: CHART_TEXT_COLOR }, maxRotation: 45, minRotation: 0 },
-          border: { color: CHART_GRID_COLOR },
-        },
-        y: {
-          beginAtZero: true,
-          grid: { display: window.innerWidth < 576, color: CHART_GRID_COLOR },
-          ticks: { font: { size: chartFontSize(), color: CHART_TEXT_COLOR }, precision: 0 },
-          border: { color: CHART_GRID_COLOR },
-        },
+        x: {beginAtZero: true, ticks: {precision: 0, color: "#a0a0a0"}, grid: {color: "#292929"}},
+        y: {ticks: {autoSkip: false, color: "#ededed", font: {size: 11, family: "Inter, sans-serif"}}, grid: {display: false}},
       },
     },
   });
 }
 
-function makeDoughnut(canvasId, rows) {
-  const canvas = document.getElementById(canvasId);
-  if (!canvas || !rows.length) return null;
-
-  // Create doughnut with cutout for modern look
-  return new Chart(canvas, {
-    type: "doughnut",
-    data: {
-      labels: rows.map((d) => d.label),
-      datasets: [
-        {
-          data: rows.map((d) => d.count),
-          backgroundColor: PALETTE.slice(0, rows.length),
-          borderWidth: 2,
-          borderColor: "#0a0c10",
-          borderAlign: "inner",
-          spacing: 2,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      cutout: "65%",
-      animation: {
-        animateRotate: true,
-        animateScale: true,
-        duration: 1000,
-        easing: "easeOutQuart",
-      },
-      plugins: {
-        legend: {
-          position: window.innerWidth < 576 ? "bottom" : "right",
-          labels: {
-            font: { size: chartFontSize(), color: CHART_TEXT_COLOR },
-            boxWidth: 12,
-            boxHeight: 12,
-            usePointStyle: true,
-            padding: 16,
-          },
-        },
-        tooltip: {
-          backgroundColor: "rgba(10,12,16,0.95)",
-          titleColor: CHART_TEXT_COLOR,
-          bodyColor: CHART_TEXT_COLOR,
-          borderColor: "rgba(46,196,182,0.3)",
-          borderWidth: 1,
-          padding: 12,
-          cornerRadius: 8,
-        },
-      },
-    },
-  });
+async function loadDashboard() {
+  refresh.disabled = true;
+  refresh.textContent = "Refreshing…";
+  dashboardFeedback.className = "mb-3 text-secondary";
+  dashboardFeedback.textContent = "Loading dashboard…";
+  metrics.setAttribute("aria-busy", "true");
+  breakdown.setAttribute("aria-busy", "true");
+  const errors = [];
+  await Promise.all([
+    apiFetch("/dashboard/summary")
+      .then(showMetrics)
+      .catch(() => { errors.push("metrics"); })
+      .finally(() => metrics.setAttribute("aria-busy", "false")),
+    apiFetch("/dashboard/breakdown")
+      .then(data => dimensions.forEach(key => showBreakdown(key, data[`by_${key}`])))
+      .catch(() => {
+        errors.push("breakdowns");
+        for (const key of dimensions) {
+          const state = document.getElementById(`chart-state-${key}`);
+          if (!charts[key]) state.textContent = "Could not load counts.";
+        }
+      })
+      .finally(() => breakdown.setAttribute("aria-busy", "false")),
+  ]);
+  dashboardFeedback.className = errors.length ? "mb-3 text-danger" : "visually-hidden";
+  dashboardFeedback.textContent = errors.length ? `Could not refresh ${errors.join(" and ")}. Use Retry dashboard to try again.` : "Dashboard up to date.";
+  refresh.textContent = errors.length ? "Retry dashboard" : "Refresh dashboard";
+  refresh.disabled = false;
 }
 
-// Store chart instances for cleanup on resize
-let chartInstances = {};
-
-if (cards) {
-  (async () => {
-    try {
-      const summary = await apiFetch("/dashboard/summary");
-      const breakdown = await apiFetch("/dashboard/breakdown");
-
-      const kpis = [
-        { label: "Total", value: summary.total_complaints, color: "#2ec4b6" },
-        { label: "Open", value: summary.open_complaints, color: "#3b82f6" },
-        { label: "Resolved", value: summary.resolved_complaints, color: "#10b981" },
-        { label: "Resolution rate", value: `${summary.resolution_rate}%`, color: "#f59e0b" },
-        {
-          label: "Avg resolution",
-          value: summary.avg_resolution_hours !== null
-            ? `${Math.round(summary.avg_resolution_hours)}h`
-            : "—",
-          color: "#8b5cf6",
-        },
-        { label: "Statuses", value: Object.keys(summary.by_status || {}).length, color: "#ec4899" },
-      ];
-
-      cards.innerHTML = kpis
-        .map(
-          (k, idx) => {
-            return `<div class="col-6 col-md-4 col-xl-2">
-              <div class="card h-100 card-accent-top" style="border-top-color: ${k.color};">
-                <div class="card-body text-center py-4">
-                  <div class="kpi-value" style="color: #f1f2f4 !important; font-size: clamp(2rem, 4vw, 2.5rem); font-weight: 700; font-family: var(--font-display); line-height: 1.2; letter-spacing: -0.02em;">${k.value}</div>
-                  <div class="kpi-label" style="color: #a8adb8 !important; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; margin-top: 0.5rem;">${k.label}</div>
-                </div>
-              </div>
-            </div>`;
-          }
-        )
-        .join("");
-
-      chartInstances.category = makeBarChart("chart-category", breakdown.by_category, "#2ec4b6");
-      chartInstances.status = makeDoughnut("chart-status", breakdown.by_status);
-      chartInstances.priority = makeBarChart("chart-priority", breakdown.by_priority, "#f59e0b");
-      chartInstances.department = makeBarChart("chart-department", breakdown.by_department, "#3b82f6");
-    } catch (err) {
-      cards.innerHTML = `<div class="col-12"><div class="alert alert-danger">${err.message}</div></div>`;
-    }
-  })();
-}
-
-if (hybridCards) {
-  (async () => {
-    try {
-      const stats = await apiFetch("/dashboard/hybrid-stats");
-      const entries = [
-        { label: "Complaints (PostgreSQL)", value: stats.postgres_complaints, color: "#2ec4b6" },
-        { label: "Activity events (MongoDB)", value: stats.mongo_events, color: "#3b82f6" },
-        { label: "Outbox pending", value: stats.outbox_pending, color: "#f59e0b" },
-      ];
-      hybridCards.innerHTML = entries
-        .map(
-          (e) => `<div class="col-12 col-md-4">
-            <div class="card h-100 card-accent-top" style="border-top-color: ${e.color};">
-              <div class="card-body text-center py-4">
-                <div class="kpi-value" style="color: #f1f2f4 !important; font-size: clamp(2rem, 4vw, 2.5rem); font-weight: 700; font-family: var(--font-display); line-height: 1.2; letter-spacing: -0.02em;">${e.value}</div>
-                <div class="kpi-label" style="color: #a8adb8 !important; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; margin-top: 0.5rem;">${e.label}</div>
-              </div>
-            </div>
-          </div>`
-        )
-        .join("");
-    } catch (err) {
-      hybridCards.innerHTML = `<div class="col-12"><div class="alert alert-secondary small">${err.message} <span class="text-muted">(requires STAFF or ADMIN)</span></div></div>`;
-    }
-  })();
-}
-
-// Rebuild charts on resize for responsive behavior
-let resizeTimer;
-window.addEventListener("resize", () => {
-  clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => {
-    Object.values(chartInstances).forEach(chart => {
-      if (chart && typeof chart.resize === "function") {
-        chart.resize();
-      }
-    });
-  }, 200);
-});
-
-// Expose for manual refresh from dashboard
-window.refreshCharts = async () => {
-  try {
-    const breakdown = await apiFetch("/dashboard/breakdown");
-    if (chartInstances.category) {
-      chartInstances.category.data.labels = breakdown.by_category.map(d => truncate(d.label));
-      chartInstances.category.data.datasets[0].data = breakdown.by_category.map(d => d.count);
-      chartInstances.category.update();
-    }
-    if (chartInstances.status) {
-      chartInstances.status.data.labels = breakdown.by_status.map(d => d.label);
-      chartInstances.status.data.datasets[0].data = breakdown.by_status.map(d => d.count);
-      chartInstances.status.update();
-    }
-    if (chartInstances.priority) {
-      chartInstances.priority.data.labels = breakdown.by_priority.map(d => truncate(d.label));
-      chartInstances.priority.data.datasets[0].data = breakdown.by_priority.map(d => d.count);
-      chartInstances.priority.update();
-    }
-    if (chartInstances.department) {
-      chartInstances.department.data.labels = breakdown.by_department.map(d => truncate(d.label));
-      chartInstances.department.data.datasets[0].data = breakdown.by_department.map(d => d.count);
-      chartInstances.department.update();
-    }
-  } catch (err) {
-    console.error("Failed to refresh charts:", err);
-  }
-};
-
-window.refreshHybrid = async () => {
-  try {
-    const stats = await apiFetch("/dashboard/hybrid-stats");
-    const entries = [
-      { label: "Complaints (PostgreSQL)", value: stats.postgres_complaints, color: "#2ec4b6" },
-      { label: "Activity events (MongoDB)", value: stats.mongo_events, color: "#3b82f6" },
-      { label: "Outbox pending", value: stats.outbox_pending, color: "#f59e0b" },
-    ];
-    hybridCards.innerHTML = entries
-      .map(
-        (e) => `<div class="col-12 col-md-4">
-          <div class="card h-100 card-accent-top" style="border-top-color: ${e.color};">
-            <div class="card-body text-center py-4">
-              <div class="kpi-value" style="color: #f1f2f4 !important; font-size: clamp(2rem, 4vw, 2.5rem); font-weight: 700; font-family: var(--font-display); line-height: 1.2; letter-spacing: -0.02em;">${e.value}</div>
-              <div class="kpi-label" style="color: #a8adb8 !important; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; margin-top: 0.5rem;">${e.label}</div>
-            </div>
-          </div>
-        </div>`
-      )
-      .join("");
-  } catch (err) {
-    hybridCards.innerHTML = `<div class="col-12"><div class="alert alert-secondary small">${err.message} <span class="text-muted">(requires STAFF or ADMIN)</span></div></div>`;
-  }
-};
+refresh.addEventListener("click", loadDashboard);
+loadDashboard();

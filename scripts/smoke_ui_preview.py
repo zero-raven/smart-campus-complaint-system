@@ -36,17 +36,33 @@ class PreviewSmokeTest(unittest.TestCase):
             with self.subTest(role=role):
                 tokens = self.login(client, role)
                 self.assertEqual(client.get(f"{API}/auth/me").json()["role"], role)
-                paths = ["/complaints", "/complaints/1"]
-                if role == "STUDENT":
-                    paths.append("/complaints/new")
-                if role in ("STAFF", "ADMIN"):
-                    paths.append("/dashboard")
-                if role == "ADMIN":
-                    paths.extend(("/admin/rules", "/admin/models"))
-                for path in paths:
+                pages = {
+                    "/complaints": True,
+                    "/complaints/1": True,
+                    "/complaints/new": role != "VIEWER",
+                    "/dashboard": role != "STUDENT",
+                    "/admin/rules": role == "ADMIN",
+                    "/admin/models": role == "ADMIN",
+                }
+                queue = client.get("/complaints").text
+                for path, allowed in pages.items():
                     page = client.get(path)
                     self.assertEqual(page.status_code, 200, path)
                     self.assertIn(f'"role": "{role}"', page.text)
+                    self.assertEqual("Access unavailable" not in page.text, allowed, path)
+                    if path != "/complaints/1":
+                        self.assertEqual(f'href="{path}"' in queue, allowed, path)
+                if role != "ADMIN":
+                    self.assertEqual(client.get(f"{API}/admin/reference-data").status_code, 403)
+                    self.assertEqual(client.post(f"{API}/ml/retrain").status_code, 403)
+                if role == "VIEWER":
+                    self.assertEqual(client.post(f"{API}/complaints", json={
+                        "subject": "Viewer ticket", "description": "That role cannot file a complaint.",
+                    }).status_code, 403)
+                    self.assertEqual(client.post(f"{API}/complaints/1/comments", json={"body": "Viewer comment"}).status_code, 403)
+                    self.assertEqual(client.post(f"{API}/complaints/1/attachments", files={
+                        "file": ("viewer.gif", GIF, "image/gif"),
+                    }).status_code, 201)
                 self.assertEqual(client.get("/logout").headers["location"], "/")
                 self.assertEqual(client.get(f"{API}/auth/me", headers={
                     "Authorization": f"Bearer {tokens['access_token']}",
@@ -101,8 +117,8 @@ class PreviewSmokeTest(unittest.TestCase):
         client = self.client()
         self.login(client, "ADMIN")
         route = f"{API}/complaints/2"
-        staff = client.get(f"{API}/admin/users?role=STAFF").json()[0]
-        assigned = client.post(f"{route}/assign", json={"staff_id": staff["user_id"]})
+        staff = next(row for row in client.get(f"{API}/admin/reference-data").json()["staff"] if row["name"] == "Demo Staff")
+        assigned = client.post(f"{route}/assign", json={"staff_id": staff["staff_id"]})
         self.assertEqual(assigned.json()["status_code"], "ASSIGNED")
         self.assertEqual(client.post(f"{route}/status", json={"status_id": 5}).status_code, 422)
         result = client.post(f"{route}/status", json={"status_id": 5, "remark": "Restored access"})

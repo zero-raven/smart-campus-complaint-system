@@ -10,6 +10,10 @@ colors:
   control-border: "#6b6b6b"
   primary: "#ededed"
   error: "#ffb4ae"
+  surface-hover: "#202020"
+  status-info: "#c1dcff"
+  status-progress: "#ffdb9d"
+  status-completed: "#bce8cb"
 typography:
   headline:
     fontFamily: "Inter, -apple-system, system-ui, sans-serif"
@@ -36,6 +40,7 @@ spacing:
   field-inline: "0.85rem"
   panel-padding: "2rem"
   page-gutter: "1rem"
+  workspace-sidebar-width: "14rem"
 components:
   button-primary:
     backgroundColor: "{colors.primary}"
@@ -122,3 +127,12 @@ Use 6px corners on controls and 12px corners on panels. Keep the circular silhou
 
 - **Don't** include DBMS lab references, course codes, or student contributor IDs in user-facing UI.
 - **Don't** offer sign-in providers or policy links the product does not support.
+
+## Authenticated workspace
+
+- **Shell.** Use a 14rem sidebar from 992px and an offcanvas menu below that width. Group links into Workspace and Administration. Highlight the current destination, provide a skip link, and put identity and Logout in one account menu. Use local Lucide line icons alongside text labels.
+- **Density.** Use locally hosted Inter on a black canvas with flat #121212 panels and fine borders. Page headings identify the task. Use compact, tabular figures for queues and metrics. Keep the primary action beside the heading where space allows, with off-white fill and dark text. Secondary actions use a dark fill and a visible outline.
+- **Responsive content.** In content areas up to 46rem wide, show complaint rows as labeled summaries with the subject link first. Stack complaint sections, administration forms, and charts as available width narrows. Keep filters labeled and bring field text to at least 1rem on phones.
+- **Charts.** Use horizontal bars with full labels and expandable count lists. Use neutral fills for categories and departments. Reserve labeled semantic color for status and priority. Use a dash for unavailable measurements and preserve measured zeroes.
+- **Feedback.** Keep errors and partial failures near the affected action. Keep loading, denied access, an empty queue, and an empty search result distinct. Use polite announcements for progress and successful updates. Return focus to the triggering control when a dialog closes.
+- **Motion.** Keep the existing home-to-auth curtain, auth-card transitions, workspace pixel transitions, and workspace-to-home iris. Open and close the workspace account menu in 120ms. In reduced-motion mode, update workspace states immediately and preserve focus and feedback. Keep the homepage and authentication surface treatments as approved.

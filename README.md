@@ -90,9 +90,10 @@ resets data when Python source changes.
 Set `$env:CAMPUS_PREVIEW_SCENARIO = 'empty'` before starting to see empty
 lists and charts. Use `'slow'` for 1.5-second API delays or `'error'` for
 simulated API failures. Sign-in works in each scenario. Set the value back to
-`'normal'` for the default fixtures. Assignment lookup, unassign, and model
-activation currently have no backend routes and return 404 in the preview.
-Retraining adds a synthetic model entry immediately.
+`'normal'` for the default fixtures. The administrator assignment picker uses
+the existing staff reference data.
+Unassign and model activation return 404 in the preview. Retraining adds a
+synthetic model entry immediately.
 
 For a future React Bits change, add the selected component and dependencies to
 a Vite build. Output the bundle to a dedicated subdirectory of
@@ -103,6 +104,10 @@ preview serves both Jinja and React pages.
 
 Run the database-free checks with
 `.\.venv\Scripts\python.exe -m scripts.smoke_ui_preview`.
+
+With the preview running, install Playwright in the virtual environment and run
+`.\.venv\Scripts\python.exe -m scripts.smoke_ui_motion` to check authentication
+and navigation in Chrome.
 
 ## Setup
 

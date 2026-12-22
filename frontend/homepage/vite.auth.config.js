@@ -13,9 +13,12 @@ export default defineConfig({
     outDir: localPath("../../backend/static/auth-effects"),
     emptyOutDir: false,
     rollupOptions: {
-      input: localPath("./auth/auth-effects.jsx"),
+      input: {
+        "auth-effects": localPath("./auth/auth-effects.jsx"),
+        "route-transitions": localPath("./auth/route-transitions.js"),
+      },
       output: {
-        entryFileNames: "auth-effects.js",
+        entryFileNames: "[name].js",
         assetFileNames: "[name][extname]",
       },
     },

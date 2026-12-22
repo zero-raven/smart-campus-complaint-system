@@ -1,106 +1,80 @@
 {% extends "base.html" %}
+{% block title %}Triage rules · {{ app_name }}{% endblock %}
+
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-  <div>
-    <h1 class="page-title">Triage rules</h1>
-    <p class="text-secondary small mb-0">Rules decide the priority and routing department for a predicted category. Changes take effect on the very next request — the rule cache is invalidated on every save.</p>
-  </div>
+<div class="page-header">
+  <div><h1>Triage rules</h1><p>Set how complaints are prioritized and routed to departments.</p></div>
 </div>
-
-<div class="card mb-4">
-  <div class="card-header d-flex justify-content-between align-items-center">
-    <span class="fw-semibold">Create new rule</span>
-    <span class="text-muted small" id="rule-count">Loading rules&hellip;</span>
-  </div>
-  <div class="card-body">
-    <form id="rule-form">
-      <div class="row g-3">
-        <div class="col-md-3">
-          <label class="form-label small mb-1">Type</label>
-          <select class="form-select form-select-sm" name="rule_type" id="rule-type-select">
-            <option value="CATEGORY_DEFAULT">Category default</option>
-            <option value="DEPARTMENT_DEFAULT">Department default</option>
-            <option value="KEYWORD">Keyword</option>
-            <option value="PRIORITY_OVERRIDE">Priority override</option>
-          </select>
-        </div>
-        <div class="col-md-3">
-          <label class="form-label small mb-1">Category</label>
-          <select class="form-select form-select-sm" name="category_id" id="category-select"></select>
-        </div>
-        <div class="col-md-3">
-          <label class="form-label small mb-1">Department</label>
-          <select class="form-select form-select-sm" name="dept_id" id="dept-select"></select>
-        </div>
-        <div class="col-md-3">
-          <label class="form-label small mb-1">Priority</label>
-          <select class="form-select form-select-sm" name="priority_id" id="priority-select"></select>
-        </div>
-      </div>
-      <div class="row g-3 mt-1">
-        <div class="col-md-4">
-          <label class="form-label small mb-1">Keyword (KEYWORD rules only)</label>
-          <input class="form-control form-control-sm" name="keyword" placeholder="e.g. sparking" id="keyword-input">
-        </div>
-        <div class="col-md-3">
-          <label class="form-label small mb-1">Match weight</label>
-          <input class="form-control form-control-sm" name="match_weight" type="number" value="50" min="0" max="1000" id="weight-input">
-        </div>
-        <div class="col-md-5 d-flex align-items-end">
-          <button class="btn btn-primary btn-sm w-100" type="submit" id="create-rule-btn">
-            <span class="btn-text">Create rule</span>
-            <span class="btn-loading d-none"><span class="spinner spinner-sm"></span></span>
-          </button>
-        </div>
-      </div>
-    </form>
-    <div id="rule-msg" class="mt-2"></div>
-  </div>
-</div>
-
-<div class="card mb-4">
-  <div class="card-header fw-semibold">Active and inactive rules</div>
-  <div class="card-body">
-    <div class="table-responsive">
-      <table class="table table-sm align-middle mb-0">
-        <thead>
-          <tr>
-            <th style="width: 50px;">ID</th>
-            <th>Type</th>
-            <th>Category</th>
-            <th>Department</th>
-            <th>Keyword</th>
-            <th>Priority</th>
-            <th style="width: 80px;">Weight</th>
-            <th style="width: 100px;">State</th>
-            <th style="width: 50px;"></th>
-          </tr>
-        </thead>
-        <tbody id="rules-body">
-          <tr><td colspan="9" class="text-center text-muted py-4">Loading&hellip;</td></tr>
-        </tbody>
-      </table>
+<div class="workspace-split">
+  <section class="card">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <h2>Rule inventory</h2><span class="small text-secondary" id="rule-count" role="status">Loading rules…</span>
     </div>
-  </div>
-</div>
+    <div id="inventory-feedback" class="px-3" role="status" tabindex="-1"></div>
+    <table class="table queue-table" role="table">
+      <thead role="rowgroup"><tr role="row">
+        <th scope="col" role="columnheader">Rule</th><th scope="col" role="columnheader">Matches</th>
+        <th scope="col" role="columnheader">Priority and routing</th><th scope="col" role="columnheader">State</th>
+      </tr></thead>
+      <tbody id="rules-body" role="rowgroup" aria-busy="true"><tr role="row"><td role="cell" colspan="4">Loading saved rules…</td></tr></tbody>
+    </table>
+  </section>
+  <div class="d-grid gap-3">
+    <section class="card">
+      <div class="card-header"><h2>Create rule</h2></div>
+      <div class="card-body">
+        <form id="rule-form">
+          <fieldset class="d-grid gap-2" id="rule-fields" disabled>
+            <div>
+              <label class="form-label" for="rule-type-select">Type</label>
+              <select class="form-select" name="rule_type" id="rule-type-select">
+                <option value="CATEGORY_DEFAULT">Category default</option>
+                <option value="DEPARTMENT_DEFAULT">Department default</option>
+                <option value="KEYWORD">Keyword</option>
+                <option value="PRIORITY_OVERRIDE">Priority override</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="category-select">Category</label>
+              <select class="form-select" name="category_id" id="category-select"></select>
+            </div>
+            <div>
+              <label class="form-label" for="dept-select">Department</label>
+              <select class="form-select" name="dept_id" id="dept-select"></select>
+            </div>
+            <div id="keyword-field" hidden>
+              <label class="form-label" for="keyword-input">Keyword</label>
+              <input class="form-control" name="keyword" maxlength="120" id="keyword-input">
+            </div>
+            <div>
+              <label class="form-label" for="priority-select">Priority</label>
+              <select class="form-select" name="priority_id" id="priority-select"></select>
+            </div>
+            <div>
+              <label class="form-label" for="weight-input">Match weight</label>
+              <input class="form-control" name="match_weight" type="number" value="50" min="0" max="1000" id="weight-input">
+            </div>
+            <div class="mt-2"><button class="btn btn-primary" type="submit" id="create-rule-btn">Create rule</button></div>
+          </fieldset>
+        </form>
+        <div id="rule-msg" class="mt-2" role="status"></div>
+      </div>
+    </section>
 
-<div class="card mb-4">
-  <div class="card-header d-flex justify-content-between align-items-center">
-    <span class="fw-semibold">Dry run</span>
-    <button class="btn btn-ghost btn-sm" id="clear-preview">Clear</button>
-  </div>
-  <div class="card-body">
-    <p class="small text-secondary mb-2">Preview what the current rules would decide for a piece of text, without creating a complaint.</p>
-    <textarea class="form-control form-control-sm mb-2" id="preview-text" rows="3"
-      placeholder="Describe a problem, e.g. The tap is leaking and there is no water."></textarea>
-    <div class="d-flex gap-2">
-      <button class="btn btn-secondary btn-sm" id="preview-btn">
-        <span class="btn-text">Preview</span>
-        <span class="btn-loading d-none"><span class="spinner spinner-sm"></span></span>
-      </button>
-      <button class="btn btn-ghost btn-sm" id="preview-fill-example" type="button">Fill example</button>
-    </div>
-    <div id="preview-result" class="mt-3"></div>
+    <section class="card">
+      <div class="card-header"><h2>Dry run</h2></div>
+      <div class="card-body">
+        <p class="text-secondary">Test how the saved rules would prioritize and route a complaint.</p>
+        <label class="form-label" for="preview-text">Sample description</label>
+        <textarea class="form-control mb-2" id="preview-text" rows="3"></textarea>
+        <div class="d-flex flex-wrap gap-2">
+          <button class="btn btn-secondary btn-sm" id="preview-btn" type="button">Run preview</button>
+          <button class="btn btn-ghost btn-sm" id="preview-fill-example" type="button">Use example</button>
+          <button class="btn btn-ghost btn-sm" id="clear-preview" type="button">Reset</button>
+        </div>
+        <div id="preview-result" class="mt-3" role="status"></div>
+      </div>
+    </section>
   </div>
 </div>
 {% endblock %}

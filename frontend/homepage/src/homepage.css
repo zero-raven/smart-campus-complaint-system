@@ -20,12 +20,20 @@
 
 .campus-home {
   color-scheme: dark;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
   background: var(--campus-bg);
   color: var(--campus-text);
   font-family: var(--campus-font);
+}
+
+.swarm-cursor.home-swarm {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
 }
 
 .home-header,

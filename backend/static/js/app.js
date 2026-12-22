@@ -151,12 +151,6 @@ function formToObject(form) {
   return out;
 }
 
-/* ---- Complaint list ---- */
-const complaintsContainer = document.getElementById("complaints-container");
-const listSubtitle = document.getElementById("list-subtitle");
-const searchInput = document.getElementById("search");
-const statusFilter = document.getElementById("filter-status");
-
 /* Escape text before interpolating into innerHTML. Complaint subjects and
    comments are user-supplied; injecting them raw is a stored-XSS vector. */
 function esc(value) {
@@ -203,1246 +197,582 @@ function statusBadge(code) {
 
 function priorityBadge(code) {
   const cls = PRIORITY_CLASS[code] || "text-bg-secondary";
-  return `<span class="badge ${cls}">${esc(code || "")}</span>`;
+  const label = code ? code[0] + code.slice(1).toLowerCase() : "—";
+  return `<span class="badge ${cls}">${esc(label)}</span>`;
 }
 
-function renderComplaints(data) {
-  if (!data.items.length) {
-    complaintsContainer.innerHTML = `
-      <div class="text-center py-5">
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color: var(--text-muted); margin-bottom: 16px;">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
-        </svg>
-        <h3 style="color: var(--text-primary); font-size: 1.25rem; margin-bottom: 8px;">No complaints found</h3>
-        <p class="text-secondary small">Try adjusting your search or filters.</p>
-      </div>`;
-    return;
-  }
-
-  const isAdmin = window.currentUser && window.currentUser.role === 'ADMIN';
-
-  complaintsContainer.innerHTML = data.items
-    .map(
-      (c) => `
-      <div class="complaint-card" onclick="window.location.href='/complaints/${c.complaint_id}'">
-        <div class="complaint-card-header">
-          <div style="flex-grow: 1;">
-            <div class="complaint-ticket">${esc(c.ticket_no)}</div>
-            <h3 class="complaint-subject">${esc(c.subject)}</h3>
-          </div>
-          <div class="complaint-actions">
-            ${statusBadge(c.status_code)}
-            ${priorityBadge(c.priority_code)}
-            ${isAdmin ? `<button class="btn btn-sm btn-outline-danger delete-btn" data-id="${c.complaint_id}" data-ticket="${esc(c.ticket_no)}" title="Delete complaint" onclick="event.stopPropagation()">Delete</button>` : ''}
-          </div>
-        </div>
-        <div class="complaint-meta">
-          <span class="complaint-meta-item">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M3 21h18"/><path d="M6 18v-9a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v9"/><path d="M10 21V11"/>
-            </svg>
-            ${esc(c.dept_name || "")}
-          </span>
-          <span class="complaint-meta-item">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
-            </svg>
-            ${esc(new Date(c.created_at).toLocaleDateString())}
-          </span>
-          ${c.reporter_name ? `<span class="complaint-meta-item">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
-            </svg>
-            ${esc(c.reporter_name)}
-          </span>` : ''}
-        </div>
-      </div>`
-    )
-    .join("");
-
-  // Attach delete button handlers
-  if (isAdmin) {
-    complaintsContainer.querySelectorAll(".delete-btn").forEach((btn) => {
-      btn.addEventListener("click", async (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const id = btn.dataset.id;
-        try {
-          await apiFetch(`/complaints/${id}`, { method: "DELETE" });
-          loadComplaints();
-        } catch (err) {
-          alert(err.message);
-        }
-      });
-    });
-  }
-}
-
-async function loadComplaints() {
-  try {
-    const params = new URLSearchParams({ page_size: "50" });
-    if (searchInput && searchInput.value.trim()) {
-      params.set("search", searchInput.value.trim());
-    }
-    if (statusFilter && statusFilter.value) {
-      params.set("status_id", statusFilter.value);
-    }
-
-    const data = await apiFetch(`/complaints?${params.toString()}`);
-    renderComplaints(data);
-    if (listSubtitle) {
-      listSubtitle.textContent = `${data.total} complaint${data.total === 1 ? "" : "s"} visible to you`;
-    }
-  } catch (err) {
-    complaintsContainer.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`;
-    if (listSubtitle) listSubtitle.textContent = "";
-  }
-}
+/* ---- Complaint list ---- */
+const complaintsContainer = document.getElementById("complaints-container");
 
 if (complaintsContainer) {
-  // Populate the status filter from the reference data the API exposes.
-  if (statusFilter) {
-    apiFetch("/reference/statuses")
-      .then((data) => {
-        const items = data.items || [];
-        items.forEach((s) => {
-          const opt = document.createElement("option");
-          opt.value = s.status_id;
-          opt.textContent = s.status_name;
-          statusFilter.appendChild(opt);
-        });
-      })
-      .catch(() => {
-        // Fallback to hardcoded labels if API fails
-        Object.entries(STATUS_LABELS).forEach(([code, label]) => {
-          const opt = document.createElement("option");
-          opt.value = code;
-          opt.textContent = label;
-          statusFilter.appendChild(opt);
-        });
-      });
+  const search = document.getElementById("search");
+  const subtitle = document.getElementById("list-subtitle");
+  const feedback = document.getElementById("list-feedback");
+  const pager = document.getElementById("list-pagination");
+  const previous = document.getElementById("list-previous");
+  const next = document.getElementById("list-next");
+  const pageLabel = document.getElementById("list-page");
+  const isAdmin = window.currentUser?.role === "ADMIN";
+  const filters = [
+    ["status", "statuses", "status_id", "status_name"],
+    ["priority", "priorities", "priority_id", "priority_name"],
+    ["category", "categories", "category_id", "category_name"],
+    ["dept", "departments", "dept_id", "dept_name"],
+  ].map(([id, endpoint, param, label]) => ({
+    field: document.getElementById(`filter-${id}`), endpoint, param, label,
+  }));
+  const initial = new URLSearchParams(location.search);
+  const appliedFilters = new URLSearchParams([...initial].filter(([key]) => filters.some(({param}) => param === key)));
+  let page = Math.max(1, Number.parseInt(initial.get("page"), 10) || 1);
+  let sequence = 0;
+  let searchTimer;
+  search.value = initial.get("search") || "";
+
+  function renderComplaints({items, total, page: current, page_size}, hasFilters, retriedPage) {
+    const pageCount = Math.max(1, Math.ceil(total / page_size));
+    if (current > pageCount && !retriedPage) {
+      page = pageCount;
+      loadComplaints(true);
+      return;
+    }
+    subtitle.textContent = total ? `Showing ${(current - 1) * page_size + 1}–${(current - 1) * page_size + items.length} of ${total}` : "0 complaints";
+    pager.hidden = pageCount === 1;
+    pageLabel.textContent = `Page ${current} of ${pageCount}`;
+    previous.disabled = current <= 1;
+    next.disabled = current >= pageCount;
+    if (!items.length) {
+      complaintsContainer.innerHTML = `<div class="state-panel"><h2 class="section-title mb-2">${hasFilters ? "No matching complaints" : "No complaints yet"}</h2>
+        <p class="text-secondary">${hasFilters ? "Try changing your search or filters." : "Complaints will appear here when they’re available to you."}</p></div>`;
+      return;
+    }
+    const showReporter = items.some(row => row.reporter_name);
+    complaintsContainer.innerHTML = `<div class="card"><table class="table queue-table" role="table">
+      <caption class="visually-hidden">Complaint results</caption>
+      <thead role="rowgroup"><tr role="row">
+        <th scope="col" role="columnheader">Complaint</th><th scope="col" role="columnheader">Status</th>
+        <th scope="col" role="columnheader">Priority</th><th scope="col" role="columnheader">Department</th>
+        <th scope="col" role="columnheader">Submitted</th>${showReporter ? '<th scope="col" role="columnheader">Reporter</th>' : ""}
+        ${isAdmin ? '<th scope="col" role="columnheader">Actions</th>' : ""}
+      </tr></thead>
+      <tbody role="rowgroup">${items.map(c => `<tr role="row">
+        <th scope="row" role="rowheader"><span class="queue-ticket">${esc(c.ticket_no)}</span><a href="/complaints/${c.complaint_id}">${esc(c.subject)}</a></th>
+        <td role="cell" data-label="Status">${statusBadge(c.status_code)}</td>
+        <td role="cell" data-label="Priority">${priorityBadge(c.priority_code)}</td>
+        <td role="cell" data-label="Department">${esc(c.dept_name || "—")}</td>
+        <td role="cell" data-label="Submitted">${c.created_at ? esc(new Date(c.created_at).toLocaleDateString()) : "—"}</td>
+        ${showReporter ? `<td role="cell" data-label="Reporter">${esc(c.reporter_name || "—")}</td>` : ""}
+        ${isAdmin ? `<td role="cell"><button class="btn btn-sm btn-outline-danger delete-btn" type="button" data-id="${c.complaint_id}" data-ticket="${esc(c.ticket_no)}" aria-label="Delete ${esc(c.ticket_no)}">Delete</button></td>` : ""}
+      </tr>`).join("")}</tbody></table></div>`;
   }
 
+  async function loadComplaints(retriedPage = false) {
+    const request = ++sequence;
+    const params = new URLSearchParams(appliedFilters);
+    if (search.value.trim()) params.set("search", search.value.trim());
+    const hasFilters = params.size > 0;
+    if (page > 1) params.set("page", page);
+    history.replaceState(history.state, "", location.pathname + (params.size ? "?" + params : ""));
+    complaintsContainer.setAttribute("aria-busy", "true");
+    subtitle.textContent = "Loading complaints…";
+    previous.disabled = next.disabled = true;
+    try {
+      const data = await apiFetch(`/complaints?${params}`);
+      if (request !== sequence) return;
+      renderComplaints(data, hasFilters, retriedPage);
+    } catch (err) {
+      if (request !== sequence) return;
+      complaintsContainer.innerHTML = '<div class="state-panel"><p>Could not load complaints. ' +
+        esc(err.message) + '</p><button class="btn btn-secondary" type="button" id="retry-complaints">Retry</button></div>';
+      pager.hidden = true;
+      subtitle.textContent = "";
+    } finally {
+      if (request === sequence) complaintsContainer.setAttribute("aria-busy", "false");
+    }
+  }
+
+  complaintsContainer.addEventListener("click", async event => {
+    if (event.target.closest("#retry-complaints")) {
+      loadComplaints();
+      return;
+    }
+    const button = event.target.closest(".delete-btn");
+    if (!button || !confirm(`Delete complaint ${button.dataset.ticket}? This permanently removes the complaint.`)) return;
+    button.disabled = true;
+    try {
+      await apiFetch(`/complaints/${button.dataset.id}`, {method: "DELETE"});
+      feedback.textContent = `Complaint ${button.dataset.ticket} deleted.`;
+      await loadComplaints();
+      if (!document.activeElement || document.activeElement === document.body) search.focus();
+    } catch (err) {
+      feedback.innerHTML = `<p class="alert alert-danger">${esc(err.message)}</p>`;
+      button.disabled = false;
+    }
+  });
+
+  search.addEventListener("input", () => {
+    ++sequence;
+    clearTimeout(searchTimer);
+    page = 1;
+    previous.disabled = next.disabled = true;
+    complaintsContainer.setAttribute("aria-busy", "true");
+    searchTimer = setTimeout(loadComplaints, 300);
+  });
+  for (const {field, param} of filters) field.addEventListener("change", () => {
+    clearTimeout(searchTimer);
+    if (field.value) appliedFilters.set(param, field.value);
+    else appliedFilters.delete(param);
+    page = 1;
+    loadComplaints();
+  });
+  previous.addEventListener("click", () => { page -= 1; loadComplaints(); });
+  next.addEventListener("click", () => { page += 1; loadComplaints(); });
+
+  apiFetch("/reference/all").then(reference => {
+    for (const {field, endpoint, param, label} of filters) {
+      for (const item of reference[endpoint]) field.add(new Option(item[label], item[param]));
+      field.value = appliedFilters.get(param) || "";
+      if (field.selectedIndex === -1) field.selectedIndex = 0;
+    }
+  }).catch(() => {
+    feedback.textContent = "Filters are unavailable. Reload the page to try again.";
+  });
   loadComplaints();
-
-  let listTimer = null;
-  if (searchInput) {
-    searchInput.addEventListener("input", () => {
-      clearTimeout(listTimer);
-      listTimer = setTimeout(loadComplaints, 350);
-    });
-  }
-  if (statusFilter) statusFilter.addEventListener("change", loadComplaints);
 }
 
-/* ---- Complaint detail ---- */
-const detailBox = document.getElementById("complaint-detail");
-if (detailBox) {
-  const id = window.location.pathname.split("/").pop();
+/* ---- Complaint photos ---- */
+function photoPicker(dropzone, input, grid, feedback, onChange, limit = () => 3) {
+  let files = [];
+  let objectUrls = [];
 
-  // Status & priority & category & department selectors
-  const statusSelect = document.getElementById("status-select");
-  const prioritySelect = document.getElementById("priority-select");
-  const categorySelect = document.getElementById("category-select");
-  const deptSelect = document.getElementById("dept-select");
-  const saveStatusBtn = document.getElementById("save-status-btn");
-  const savePriorityBtn = document.getElementById("save-priority-btn");
-  const saveCategoryBtn = document.getElementById("save-category-btn");
-  const saveDeptBtn = document.getElementById("save-dept-btn");
-  const actionButtons = document.getElementById("action-buttons");
-  const statusHint = document.getElementById("status-hint");
-  const priorityHint = document.getElementById("priority-hint");
-  const categoryHint = document.getElementById("category-hint");
-  const deptHint = document.getElementById("dept-hint");
-  const statusRemarkRow = document.getElementById("status-remark-row");
-  const statusRemarkInput = document.getElementById("status-remark");
-  const statusRemarkHint = document.getElementById("status-remark-hint");
-
-  let currentStatusId = null;
-  let currentPriorityId = null;
-  let currentCategoryId = null;
-  let currentDeptId = null;
-  let validTransitions = [];
-
-  async function loadReferenceData() {
-    try {
-      const [statusesRes, prioritiesRes, categoriesRes, deptsRes, transitionsRes] = await Promise.all([
-        apiFetch("/reference/statuses"),
-        apiFetch("/reference/priorities"),
-        apiFetch("/reference/categories"),
-        apiFetch("/reference/departments"),
-        apiFetch("/reference/transitions"),
-      ]);
-      const statuses = statusesRes.items || [];
-      const priorities = prioritiesRes.items || [];
-      const categories = categoriesRes.items || [];
-      const departments = deptsRes.items || [];
-      validTransitions = transitionsRes.items || [];
-
-      if (statusSelect) {
-        statusSelect.innerHTML = '<option value="">Select status...</option>' +
-          statuses.map(s => `<option value="${s.status_id}">${esc(s.status_name)} (${esc(s.status_code)})</option>`).join("");
-      }
-      if (prioritySelect) {
-        prioritySelect.innerHTML = '<option value="">Select priority...</option>' +
-          priorities.map(p => `<option value="${p.priority_id}">${esc(p.priority_name)} (${esc(p.priority_code)})</option>`).join("");
-      }
-      if (categorySelect) {
-        categorySelect.innerHTML = '<option value="">Select category...</option>' +
-          categories.map(c => `<option value="${c.category_id}">${esc(c.category_name)} (${esc(c.category_code)})</option>`).join("");
-      }
-      if (deptSelect) {
-        deptSelect.innerHTML = '<option value="">Select department...</option>' +
-          departments.map(d => `<option value="${d.dept_id}">${esc(d.dept_name)} (${esc(d.dept_code)})</option>`).join("");
-      }
-    } catch (err) {
-      console.warn("Failed to load reference data:", err);
-    }
-  }
-
-  function filterStatusOptions() {
-    if (!statusSelect || !currentStatusId) return;
-    const user = window.currentUser;
-    const userRole = user?.role || "STUDENT";
-
-    // Admin and Staff can transition to ANY status (bypass state machine)
-    if (userRole === "ADMIN" || userRole === "STAFF") {
-        Array.from(statusSelect.options).forEach(opt => {
-            if (!opt.value) return; // keep "Select status..."
-            opt.style.display = "";
-        });
-        if (statusHint) {
-            statusHint.textContent = `${userRole}: all statuses available`;
-        }
-        return;
-    }
-
-    // Find valid transitions from current status for user's role
-    const allowed = validTransitions.filter(t => 
-      t.from_status_id === currentStatusId && 
-      (t.required_role === userRole || t.required_role === "ADMIN")
-    );
-
-    const allowedToIds = new Set(allowed.map(t => t.to_status_id));
-
-    // Hide/show options based on valid transitions
-    Array.from(statusSelect.options).forEach(opt => {
-      if (!opt.value) return; // keep "Select status..."
-      const show = allowedToIds.has(parseInt(opt.value));
-      opt.style.display = show ? "" : "none";
-      if (!show && opt.selected) {
-        statusSelect.value = "";
-      }
-    });
-
-    // Update hint
-    if (statusHint) {
-      if (allowed.length === 0) {
-        statusHint.textContent = "No valid transitions from current status";
-      } else {
-        statusHint.textContent = `Valid: ${allowed.map(t => {
-          const opt = statusSelect.querySelector(`option[value="${t.to_status_id}"]`);
-          return opt ? opt.textContent : t.to_status_id;
-        }).join(", ")}`;
-      }
-    }
-  }
-
-  function updateStatusRemark() {
-    if (!statusSelect || !statusRemarkRow || !statusRemarkHint) return;
-    const user = window.currentUser;
-    const userRole = user?.role || "STUDENT";
-    const selectedId = parseInt(statusSelect.value);
-    if (!selectedId || !currentStatusId) {
-      statusRemarkRow.style.display = "none";
-      return;
-    }
-
-    // Admin and Staff: remark required for terminal statuses
-    if (userRole === "ADMIN" || userRole === "STAFF") {
-      const targetStatus = statusSelect.querySelector(`option[value="${selectedId}"]`);
-      const targetCode = targetStatus ? targetStatus.textContent.match(/\(([^)]+)\)/)?.[1] : "";
-      const terminalCodes = ["RESOLVED", "CLOSED", "REJECTED"];
-      const needsRemark = terminalCodes.some(code => targetCode?.includes(code));
-      if (needsRemark) {
-        statusRemarkRow.style.display = "block";
-        statusRemarkHint.textContent = "Remark is required for this transition";
-        statusRemarkInput.required = true;
-      } else {
-        statusRemarkRow.style.display = "none";
-        statusRemarkInput.required = false;
-      }
-      return;
-    }
-
-    // Student: check transition from validTransitions
-    const transition = validTransitions.find(t => 
-      t.from_status_id === currentStatusId && t.to_status_id === selectedId
-    );
-    if (transition && transition.requires_remark) {
-      statusRemarkRow.style.display = "block";
-      statusRemarkHint.textContent = "Remark is required for this transition";
-      statusRemarkInput.required = true;
-    } else {
-      statusRemarkRow.style.display = "none";
-      statusRemarkInput.required = false;
-    }
-  }
-
-  function updateActionButtons() {
-    const canChangeStatus = statusSelect && statusSelect.value && statusSelect.value != currentStatusId;
-    const canChangePriority = prioritySelect && prioritySelect.value && prioritySelect.value != currentPriorityId;
-    const canChangeCategory = categorySelect && categorySelect.value && categorySelect.value != currentCategoryId;
-    const canChangeDept = deptSelect && deptSelect.value && deptSelect.value != currentDeptId;
-    if (actionButtons) actionButtons.style.display = (canChangeStatus || canChangePriority || canChangeCategory || canChangeDept) ? "flex" : "none";
-    if (saveStatusBtn) saveStatusBtn.disabled = !canChangeStatus;
-    if (savePriorityBtn) savePriorityBtn.disabled = !canChangePriority;
-    if (saveCategoryBtn) saveCategoryBtn.disabled = !canChangeCategory;
-    if (saveDeptBtn) saveDeptBtn.disabled = !canChangeDept;
-  }
-
-  if (statusSelect) {
-    statusSelect.addEventListener("change", () => {
-      updateActionButtons();
-      filterStatusOptions();
-      updateStatusRemark();
-    });
-  }
-  if (prioritySelect) prioritySelect.addEventListener("change", updateActionButtons);
-  if (categorySelect) categorySelect.addEventListener("change", updateActionButtons);
-  if (deptSelect) deptSelect.addEventListener("change", updateActionButtons);
-
-  if (saveStatusBtn) {
-    saveStatusBtn.addEventListener("click", async () => {
-      if (!statusSelect.value || statusSelect.value == currentStatusId) return;
-      const remark = statusRemarkInput?.value?.trim() || "";
-      try {
-        await apiFetch(`/complaints/${id}/status`, {
-          method: "POST",
-          body: JSON.stringify({ status_id: parseInt(statusSelect.value), remark }),
-        });
-        currentStatusId = parseInt(statusSelect.value);
-        statusRemarkInput.value = "";
-        updateActionButtons();
-        filterStatusOptions();
-        updateStatusRemark();
-        loadAttachments(); // refresh timeline
-      } catch (err) {
-        alert(err.message);
-      }
-    });
-  }
-
-  if (savePriorityBtn) {
-    savePriorityBtn.addEventListener("click", async () => {
-      if (!prioritySelect.value || prioritySelect.value == currentPriorityId) return;
-      try {
-        await apiFetch(`/complaints/${id}/priority`, {
-          method: "POST",
-          body: JSON.stringify({ priority_id: parseInt(prioritySelect.value), remark: "" }),
-        });
-        currentPriorityId = parseInt(prioritySelect.value);
-        updateActionButtons();
-        loadAttachments(); // refresh timeline
-      } catch (err) {
-        alert(err.message);
-      }
-    });
-  }
-
-  if (saveCategoryBtn) {
-    saveCategoryBtn.addEventListener("click", async () => {
-      if (!categorySelect.value || categorySelect.value == currentCategoryId) return;
-      try {
-        await apiFetch(`/complaints/${id}/category`, {
-          method: "POST",
-          body: JSON.stringify({ category_id: parseInt(categorySelect.value), remark: "" }),
-        });
-        currentCategoryId = parseInt(categorySelect.value);
-        updateActionButtons();
-        loadAttachments(); // refresh timeline
-      } catch (err) {
-        alert(err.message);
-      }
-    });
-  }
-
-  if (saveDeptBtn) {
-    saveDeptBtn.addEventListener("click", async () => {
-      if (!deptSelect.value || deptSelect.value == currentDeptId) return;
-      try {
-        await apiFetch(`/complaints/${id}/department`, {
-          method: "POST",
-          body: JSON.stringify({ dept_id: parseInt(deptSelect.value), remark: "" }),
-        });
-        currentDeptId = parseInt(deptSelect.value);
-        updateActionButtons();
-        loadAttachments(); // refresh timeline
-      } catch (err) {
-        alert(err.message);
-      }
-    });
-  }
-
-  (async () => {
-      try {
-        const c = await apiFetch(`/complaints/${id}`);
-        currentStatusId = c.status_id;
-        currentPriorityId = c.priority_id;
-      
-        // Populate header
-        document.getElementById("detail-title").textContent = c.subject;
-        document.getElementById("detail-ticket").textContent =
-          `${c.ticket_no} · raised by ${c.reporter_name || "unknown"}`;
-
-        // Populate main card fields
-        document.getElementById("detail-subject").textContent = c.subject;
-        document.getElementById("detail-description").textContent = c.description;
-        document.getElementById("detail-category").textContent = c.category_code || "";
-        document.getElementById("detail-priority").innerHTML = priorityBadge(c.priority_code);
-        document.getElementById("detail-department").textContent = c.dept_name || "";
-        document.getElementById("detail-status").innerHTML = statusBadge(c.status_code);
-        document.getElementById("detail-reporter").textContent = c.reporter_name || "";
-        document.getElementById("detail-assignee").textContent = c.assigned_to_name || "";
-        document.getElementById("detail-location").textContent = c.location_name || "";
-        document.getElementById("detail-channel").textContent = c.channel || "";
-        document.getElementById("detail-created").textContent = c.created_at ? new Date(c.created_at).toLocaleString() : "";
-        document.getElementById("detail-updated").textContent = c.updated_at ? new Date(c.updated_at).toLocaleString() : "";
-
-        // Populate sidebar ticket info
-        document.getElementById("sidebar-ticket").textContent = c.ticket_no;
-        document.getElementById("sidebar-classification").textContent = c.category_code || "";
-        document.getElementById("sidebar-confidence").textContent = c.category_confidence !== null && c.category_confidence !== undefined
-          ? `${(c.category_confidence * 100).toFixed(0)}%` : "";
-        document.getElementById("sidebar-sla").textContent = c.sla_hours ? `${c.sla_hours}h` : "";
-
-        // Update photo count
-        document.getElementById("photo-count").textContent = c.attachment_count || 0;
-
-        // Get elements
-        const actionsCard = document.getElementById("actions-card");
-        const quickActionsCard = document.getElementById("quick-actions-card");
-        const skeleton = document.getElementById("complaint-detail-skeleton");
-        const mainContent = document.getElementById("detail-main");
-
-        // Enable selectors if user has permission (staff/admin)
-        const user = window.currentUser;
-        if (user && (user.role === "STAFF" || user.role === "ADMIN")) {
-          if (statusSelect) statusSelect.disabled = false;
-          if (prioritySelect) prioritySelect.disabled = false;
-          if (categorySelect) categorySelect.disabled = false;
-          if (statusHint) statusHint.textContent = "Select a new status and click Save Status";
-          if (priorityHint) priorityHint.textContent = "Select a new priority and click Save Priority";
-          if (categoryHint) categoryHint.textContent = "Select a new category and click Save Category";
-          if (user.role === "ADMIN") {
-            if (deptSelect) deptSelect.disabled = false;
-            if (deptHint) deptHint.textContent = "Select a new department and click Save Department";
-          } else if (deptHint) {
-            deptHint.textContent = "Only administrators can change department";
-          }
-          // Show Actions card for staff/admin
-          if (actionsCard) actionsCard.style.display = "block";
-          // Show Quick Actions card for staff/admin
-          if (quickActionsCard) quickActionsCard.style.display = "block";
-        } else {
-          if (statusHint) statusHint.textContent = "Only staff and administrators can change status";
-          if (priorityHint) priorityHint.textContent = "Only staff and administrators can change priority";
-          if (categoryHint) categoryHint.textContent = "Only staff and administrators can change category";
-          // Hide Actions card for students
-          if (actionsCard) actionsCard.style.display = "none";
-          // Hide Quick Actions card for students
-          if (quickActionsCard) quickActionsCard.style.display = "none";
-        }
-
-        await loadReferenceData();
-
-        // Set current values
-        if (statusSelect) statusSelect.value = c.status_id || "";
-        if (prioritySelect) prioritySelect.value = c.priority_id || "";
-        if (categorySelect) categorySelect.value = c.category_id || "";
-        if (deptSelect) deptSelect.value = c.dept_id || "";
-        currentDeptId = c.dept_id;
-        updateActionButtons();
-        filterStatusOptions();
-        updateStatusRemark();
-        updateQuickActionButtons(c);
-      
-        // Hide skeleton and show main content with staggered animation
-        if (skeleton) skeleton.style.display = "none";
-        if (mainContent) {
-          mainContent.style.display = "flex";
-          // Staggered reveal animation
-          const cards = mainContent.querySelectorAll(".card");
-          cards.forEach((card, index) => {
-            card.style.opacity = "0";
-            card.style.transform = "translateY(20px)";
-            card.style.transition = "opacity 0.3s cubic-bezier(0.2, 0, 0, 1), transform 0.3s cubic-bezier(0.2, 0, 0, 1)";
-            card.style.transitionDelay = `${index * 80}ms`;
-            requestAnimationFrame(() => {
-              card.style.opacity = "1";
-              card.style.transform = "translateY(0)";
-            });
-          });
-        }
-      } catch (err) {
-        // Hide loading spinner and show error
-        const skeleton = document.getElementById("complaint-detail-skeleton");
-        if (skeleton) skeleton.style.display = "none";
-        detailBox.innerHTML = `<div class="alert alert-danger">${esc(err.message)}</div>`;
-        // Also hide the main content area
-        const mainContent = document.getElementById("detail-main");
-        if (mainContent) mainContent.style.display = "none";
-      }
-    })();
-
-  /* ---- photo gallery ---- */
-  const grid = document.getElementById("attachments-grid");
-  const emptyNote = document.getElementById("attachments-empty");
-  const attachInput = document.getElementById("photo-input-detail");
-  const attachMsg = document.getElementById("attach-msg-detail");
-  const dropzone = document.getElementById("dropzone-detail");
-  const previewGrid = document.getElementById("preview-grid-detail");
-
-  let detailSelectedFiles = [];
-
-  function humanSize(bytes) {
-    if (!bytes && bytes !== 0) return "";
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  }
-
-  function renderDetailPreviews() {
-    if (!previewGrid) return;
-    previewGrid.innerHTML = "";
-    detailSelectedFiles.forEach((file, index) => {
+  function setFiles(selection, focusIndex) {
+    files = selection;
+    objectUrls.forEach(url => URL.revokeObjectURL(url));
+    objectUrls = [];
+    grid.replaceChildren();
+    files.forEach((file, index) => {
       const item = document.createElement("div");
       item.className = "preview-item";
-
-      const img = document.createElement("img");
-      img.src = URL.createObjectURL(file);
-      img.alt = file.name;
-      img.addEventListener("load", () => URL.revokeObjectURL(img.src));
-
+      const url = URL.createObjectURL(file);
+      objectUrls.push(url);
+      const image = document.createElement("img");
+      image.src = url;
+      image.alt = file.name;
+      image.addEventListener("error", () => {
+        const unavailable = document.createElement("span");
+        unavailable.textContent = "Preview unavailable";
+        image.replaceWith(unavailable);
+      });
+      const name = document.createElement("div");
+      name.className = "small text-secondary mt-1";
+      name.textContent = file.name;
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "preview-remove";
-      remove.innerHTML = "&times;";
+      remove.textContent = "×";
       remove.setAttribute("aria-label", `Remove ${file.name}`);
       remove.addEventListener("click", () => {
-        detailSelectedFiles.splice(index, 1);
-        renderDetailPreviews();
+        feedback.textContent = "";
+        setFiles(files.filter((_, i) => i !== index), index);
       });
-
-      item.appendChild(img);
-      item.appendChild(remove);
-      previewGrid.appendChild(item);
+      item.append(image, remove, name);
+      grid.append(item);
     });
-
-    const remaining = 3 - detailSelectedFiles.length;
-    const hint = dropzone?.querySelector(".small");
-    if (hint) {
-      hint.textContent =
-        detailSelectedFiles.length === 0
-          ? `Up to 3 images, 5 MB each. JPEG, PNG, WebP, GIF or HEIC.`
-          : `${detailSelectedFiles.length} selected (${remaining} slot${remaining === 1 ? "" : "s"} left) · ${humanSize(
-              detailSelectedFiles.reduce((sum, f) => sum + f.size, 0)
-            )} total`;
-    }
+    onChange?.(files);
+    if (focusIndex !== undefined) (grid.querySelectorAll("button")[Math.min(focusIndex, files.length - 1)] || dropzone).focus();
   }
 
-  function addDetailFiles(fileList) {
-    const incoming = Array.from(fileList || []);
-    let rejected = [];
-
-    for (const file of incoming) {
-      if (detailSelectedFiles.length >= 3) {
-        rejected.push(`${file.name} (limit is 3 photos)`);
-        continue;
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        rejected.push(`${file.name} (${humanSize(file.size)}, limit is 5 MB)`);
-        continue;
-      }
-      if (!file.type.startsWith("image/")) {
-        rejected.push(`${file.name} (not an image)`);
-        continue;
-      }
-      detailSelectedFiles.push(file);
-    }
-
-    renderDetailPreviews();
-
-    if (attachMsg) {
-      attachMsg.innerHTML = rejected.length
-        ? `<div class="alert alert-warning py-1 small mb-0">Not added: ${rejected.join(", ")}</div>`
-        : "";
-    }
-  }
-
-  if (dropzone) {
-    dropzone.addEventListener("click", () => attachInput.click());
-    dropzone.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        attachInput.click();
-      }
-    });
-
-    attachInput.addEventListener("change", () => {
-      addDetailFiles(attachInput.files);
-      attachInput.value = "";
-      updatePreviewActions();
-    });
-
-    ["dragenter", "dragover"].forEach((evt) =>
-      dropzone.addEventListener(evt, (e) => {
-        e.preventDefault();
-        dropzone.classList.add("is-dragover");
-      })
-    );
-    ["dragleave", "drop"].forEach((evt) =>
-      dropzone.addEventListener(evt, (e) => {
-        e.preventDefault();
-        dropzone.classList.remove("is-dragover");
-      })
-    );
-    dropzone.addEventListener("drop", (e) => {
-      addDetailFiles(e.dataTransfer.files);
-      updatePreviewActions();
-    });
-  }
-
-  function updatePreviewActions() {
-    const actions = document.getElementById("preview-actions");
-    if (actions) {
-      actions.style.display = detailSelectedFiles.length ? "flex" : "none";
-    }
-  }
-
-  const uploadBtn = document.getElementById("upload-photos-btn");
-  const clearBtn = document.getElementById("clear-photos-btn");
-
-  if (uploadBtn) {
-    uploadBtn.addEventListener("click", async () => {
-      console.log("Upload photos clicked, files:", detailSelectedFiles.length);
-      if (!detailSelectedFiles.length) return;
-      uploadBtn.disabled = true;
-      if (attachMsg) attachMsg.innerHTML = '<div class="alert alert-info py-1 small mb-0">Uploading&hellip;</div>';
-      try {
-        const result = await uploadDetailPhotos(id);
-        if (result.failed === 0) {
-          if (attachMsg) attachMsg.innerHTML = `<div class="alert alert-success py-1 small mb-0">${result.uploaded} photo${result.uploaded === 1 ? "" : "s"} uploaded.</div>`;
-        } else {
-          if (attachMsg) attachMsg.innerHTML = `<div class="alert alert-warning py-1 small mb-0">${result.uploaded} uploaded, ${result.failed} failed: ${result.errors.join("; ")}</div>`;
-        }
-        detailSelectedFiles = [];
-        renderDetailPreviews();
-        updatePreviewActions();
-        await loadAttachments();
-      } catch (err) {
-        if (attachMsg) attachMsg.innerHTML = `<div class="alert alert-danger py-1 small mb-0">Upload error: ${err.message}</div>`;
-      } finally {
-        uploadBtn.disabled = false;
-      }
-    });
-  } else {
-    console.warn("upload-photos-btn not found in DOM");
-  }
-
-  if (clearBtn) {
-    clearBtn.addEventListener("click", () => {
-      console.log("Clear photos clicked");
-      detailSelectedFiles = [];
-      renderDetailPreviews();
-      updatePreviewActions();
-      if (attachMsg) attachMsg.innerHTML = "";
-    });
-  } else {
-    console.warn("clear-photos-btn not found in DOM");
-  }
-
-  async function uploadDetailPhotos(complaintId) {
-    if (!detailSelectedFiles.length) return { uploaded: 0, failed: 0, errors: [] };
-
-    let uploaded = 0;
+  function addFiles(incoming) {
+    if (dropzone.matches(':disabled')) return;
+    const next = [...files];
     const errors = [];
-
-    for (const file of detailSelectedFiles) {
-      const body = new FormData();
-      body.append("file", file, file.name);
-      try {
-        await apiFetch(`/complaints/${complaintId}/attachments`, {
-          method: "POST",
-          body,
-        });
-        uploaded += 1;
-      } catch (err) {
-        errors.push(`${file.name}: ${err.message}`);
+    for (const file of incoming) {
+      if (next.length >= limit()) {
+        errors.push(`${file.name} (limit of 3 photos per complaint)`);
+      } else if (!file.size || file.size > 5 * 1024 * 1024) {
+        errors.push(`${file.name} (must be between 1 byte and 5 MB)`);
+      } else if (!/^image\/(jpeg|png|webp|gif|heic|heif)$/.test(file.type) && !(!file.type && /\.(heic|heif)$/i.test(file.name))) {
+        errors.push(`${file.name} (choose JPEG, PNG, WebP, GIF or HEIC)`);
+      } else {
+        next.push(file);
       }
     }
-
-    return { uploaded, failed: detailSelectedFiles.length - uploaded, errors };
+    setFiles(next);
+    feedback.innerHTML = errors.length ? `<p class="alert alert-danger mb-0">${esc(errors.join(", "))}</p>` : "";
   }
 
-  async function loadAttachments() {
-    if (!grid) return;
-    try {
-      const data = await apiFetch(`/complaints/${id}/attachments`);
-      const items = data.items || [];
+  dropzone.addEventListener("click", () => input.click());
+  input.addEventListener("change", () => {
+    addFiles(input.files);
+    input.value = "";
+  });
+  dropzone.addEventListener("dragover", event => {
+    event.preventDefault();
+    if (!dropzone.matches(":disabled")) dropzone.classList.add("is-dragover");
+  });
+  dropzone.addEventListener("dragleave", () => dropzone.classList.remove("is-dragover"));
+  dropzone.addEventListener("drop", event => {
+    event.preventDefault();
+    dropzone.classList.remove("is-dragover");
+    addFiles(event.dataTransfer.files);
+  });
+  return {get files() { return files; }, setFiles};
+}
 
-      if (!items.length) {
-        grid.innerHTML = "";
-        emptyNote.classList.remove("d-none");
+async function uploadComplaintPhotos(id, files, progress) {
+  const failed = [];
+  for (const [index, file] of files.entries()) {
+    progress(index + 1, files.length);
+    const body = new FormData();
+    body.append("file", file);
+    try {
+      await apiFetch(`/complaints/${id}/attachments`, {method: "POST", body});
+    } catch (err) {
+      failed.push({file, message: err.message});
+    }
+  }
+  return failed;
+}
+
+function announceSuccess(message) {
+  const region = document.getElementById("detail-announcement");
+  region.textContent = message;
+  const container = document.getElementById("toast-container");
+  const toast = document.createElement("div");
+  toast.className = "toast";
+  toast.innerHTML = `<div class="toast-body">${esc(message)}</div>`;
+  container.append(toast);
+  const instance = new bootstrap.Toast(toast, {delay: 3500});
+  toast.addEventListener("hidden.bs.toast", () => { instance.dispose(); toast.remove(); }, {once: true});
+  instance.show();
+}
+
+/* ---- Complaint detail ---- */
+const detail = document.getElementById("complaint-detail");
+if (detail) {
+  const $ = id => document.getElementById(id);
+  const path = `/complaints/${detail.dataset.id}`;
+  const user = window.currentUser;
+  const workflow = [...detail.querySelectorAll(".workflow-form")];
+  const comment = $("comment-form");
+  const terminal = new Set(["RESOLVED", "CLOSED", "REJECTED"]);
+  let complaint;
+  let reference;
+  let timelineRequest = 0;
+  let photoRequest = 0;
+
+  function mayWork() {
+    return user.role === "ADMIN" || (user.role === "STAFF" && user.dept_id === complaint.dept_id);
+  }
+
+  function renderComplaint() {
+    const c = complaint;
+    $("detail-title").textContent = c.subject;
+    $("detail-ticket").textContent = c.ticket_no;
+    $("detail-badges").innerHTML = statusBadge(c.status_code) + priorityBadge(c.priority_code);
+    $("detail-description").textContent = c.description;
+    const values = {
+      category: c.category_name, department: c.dept_name, assignee: c.assigned_to_name || "Unassigned",
+      reporter: c.reporter_name, location: c.location_name, channel: c.channel,
+      created: c.created_at && new Date(c.created_at).toLocaleString(),
+      updated: c.updated_at && new Date(c.updated_at).toLocaleString(),
+      sla: c.sla_hours != null ? `${c.sla_hours} hours` : null,
+    };
+    for (const [key, value] of Object.entries(values)) $(`detail-${key}`).textContent = value || "—";
+    $("photo-count").textContent = c.attachment_count;
+    if ($("actions-card")) $("actions-card").hidden = !mayWork();
+    if ($("btn-assign")) $("btn-assign").textContent = c.assigned_to ? "Reassign staff" : "Assign staff";
+    if (comment) comment.hidden = !mayWork() && user.role !== "STUDENT";
+    if (reference) populateWorkflow();
+  }
+
+  const resources = {status: "statuses", priority: "priorities", category: "categories", department: "departments"};
+  function populateWorkflow() {
+    for (const form of workflow) {
+      const kind = form.dataset.kind;
+      const select = form.querySelector("select");
+      const prefix = kind === "department" ? "dept" : kind;
+      const current = complaint[select.name];
+      const items = reference[kind];
+      select.replaceChildren(new Option("Select a value", ""));
+      for (const item of items) {
+        const id = item[select.name];
+        const transition = reference.transitions.find(row => row.from_status_id === current && row.to_status_id === id);
+        if (kind === "status" && user.role === "STAFF" && id !== current &&
+            (!transition || !["STAFF", "ADMIN"].includes(transition.required_role))) continue;
+        const option = new Option(item[`${prefix}_name`], id);
+        option.dataset.code = item[`${prefix}_code`] || "";
+        option.dataset.requiresRemark = String(kind === "department" ||
+          (kind === "status" && (transition?.requires_remark || terminal.has(option.dataset.code))));
+        select.add(option);
+      }
+      select.value = current;
+      select.disabled = false;
+      updateWorkflow(form);
+    }
+    const options = [...($("status-select")?.options || [])];
+    $("btn-resolve").hidden = terminal.has(complaint.status_code) || !options.some(opt => opt.dataset.code === "RESOLVED");
+    if ($("btn-reopen")) $("btn-reopen").hidden = !["CLOSED", "RESOLVED"].includes(complaint.status_code);
+  }
+
+  function updateWorkflow(form) {
+    const select = form.querySelector("select");
+    const changed = !!select.value && Number(select.value) !== complaint[select.name];
+    const remark = form.querySelector("[data-remark]");
+    if (remark) {
+      const required = changed && (select.selectedOptions[0]?.dataset.requiresRemark === "true" || form.dataset.reopening === "true");
+      remark.hidden = !required;
+      remark.querySelector("textarea").required = required;
+    }
+    form.querySelector("button").disabled = !changed;
+  }
+
+  async function loadWorkflow() {
+    const state = $("workflow-reference");
+    state.textContent = "Loading workflow options…";
+    try {
+      const keys = [...workflow.map(form => form.dataset.kind), "transitions"];
+      const results = await Promise.all(keys.map(kind => apiFetch(`/reference/${resources[kind] || kind}`)));
+      reference = Object.fromEntries(keys.map((key, i) => [key, results[i].items]));
+      populateWorkflow();
+      state.textContent = "";
+    } catch (err) {
+      state.innerHTML = `<p class="text-danger">${esc(err.message)}</p><button class="btn btn-secondary btn-sm" type="button">Retry workflow options</button>`;
+      state.querySelector("button").addEventListener("click", loadWorkflow);
+    }
+  }
+
+  for (const form of workflow) {
+    const select = form.querySelector("select");
+    const button = form.querySelector("button");
+    const error = form.querySelector("[data-error]");
+    select.addEventListener("change", () => {
+      delete form.dataset.reopening;
+      error.textContent = "";
+      updateWorkflow(form);
+    });
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const remark = form.querySelector("textarea");
+      if (remark?.required && !remark.value.trim()) {
+        error.textContent = "Enter a remark before saving.";
+        remark.focus();
         return;
       }
-
-      emptyNote.classList.add("d-none");
-      grid.innerHTML = items
-        .map(
-          (a) => `<div class="col-6 col-md-4 col-lg-3">
-            <img class="attachment-thumb" src="${esc(a.url)}"
-                 alt="${esc(a.file_name)}" loading="lazy"
-                 data-full="${esc(a.url)}" data-name="${esc(a.file_name)}" style="cursor: zoom-in;">
-            <div class="small text-secondary mt-1 text-truncate">${esc(a.file_name)}</div>
-            <div class="small text-secondary">${esc(humanSize(a.file_size))}</div>
-          </div>`
-        )
-        .join("");
-
-      // Add click-to-enlarge handlers
-      grid.querySelectorAll(".attachment-thumb").forEach((img) => {
-        img.addEventListener("click", () => openImageModal(img.dataset.full, img.dataset.name));
-      });
-    } catch (err) {
-      grid.innerHTML = `<div class="col-12"><div class="alert alert-secondary small">${esc(err.message)}</div></div>`;
-    }
-  }
-
-  function openImageModal(src, name) {
-    // Remove existing modal if any
-    const existing = document.getElementById("image-modal");
-    if (existing) existing.remove();
-
-    const modal = document.createElement("div");
-    modal.id = "image-modal";
-    modal.className = "modal fade";
-    modal.tabIndex = -1;
-    modal.innerHTML = `
-      <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content glass-overlay border-0">
-          <div class="modal-header border-0">
-            <h5 class="modal-title" style="color: var(--text-primary);">${esc(name)}</h5>
-            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-          <div class="modal-body p-0 text-center">
-            <img src="${esc(src)}" alt="${esc(name)}" style="max-width: 100%; max-height: 70vh; object-fit: contain;">
-          </div>
-        </div>
-      </div>
-    `;
-    document.body.appendChild(modal);
-    const bsModal = new bootstrap.Modal(modal);
-    bsModal.show();
-    modal.addEventListener("hidden.bs.modal", () => modal.remove());
-  }
-
-  loadAttachments();
-
-  // Render timeline events
-  function renderTimeline(events) {
-    const box = document.getElementById("timeline");
-    const counter = document.getElementById("event-count");
-    if (counter) counter.textContent = `${events.length} event${events.length === 1 ? "" : "s"}`;
-
-    if (!events.length) {
-      box.innerHTML = '<p class="text-secondary mb-0">No activity recorded yet.</p>';
-      return;
-    }
-    box.innerHTML = events
-      .map(
-        (ev) => {
-          let payloadHtml = "";
-          const p = ev.payload || {};
-          if (ev.event_type === "COMMENT_ADDED" && p.body) {
-            payloadHtml = `— ${esc(p.body)}`;
-          } else if (ev.event_type === "ATTACHMENT_ADDED" && p.file_name) {
-            payloadHtml = `— ${esc(p.file_name)}`;
-          } else if (ev.event_type === "STATUS_CHANGED") {
-            payloadHtml = `— ${esc(p.from_status_code || "")} → ${esc(p.to_status_code || "")}${p.remark ? ` (${esc(p.remark)})` : ""}`;
-          } else if (ev.event_type === "PRIORITY_CHANGED") {
-            payloadHtml = `— Priority changed${p.remark ? ` (${esc(p.remark)})` : ""}`;
-          } else if (ev.event_type === "CATEGORY_CHANGED") {
-            payloadHtml = `— Category changed${p.remark ? ` (${esc(p.remark)})` : ""}`;
-          } else if (ev.event_type === "DEPARTMENT_CHANGED") {
-            payloadHtml = `— Department changed${p.remark ? ` (${esc(p.remark)})` : ""}`;
-          } else if (ev.event_type === "ASSIGNED") {
-            payloadHtml = `— Assigned to staff${p.remark ? ` (${esc(p.remark)})` : ""}`;
-          } else if (ev.event_type === "RESOLVED" || ev.event_type === "REOPENED" || ev.event_type === "ESCALATED") {
-            payloadHtml = p.remark ? `— ${esc(p.remark)}` : "";
-          }
-          return `<div class="timeline-item pb-2 mb-2">
-            <div class="small text-muted">
-              ${esc(new Date(ev.occurred_at).toLocaleString())} &middot;
-              ${esc(ev.actor?.username || "")} (${esc(ev.actor?.role || "")})
-            </div>
-            <div><strong>${esc(ev.event_type)}</strong> ${payloadHtml}</div>
-          </div>`;
-        }
-      )
-      .join("");
-  }
-
-  (async () => {
-    try {
-      const t = await apiFetch(`/complaints/${id}/timeline`);
-      renderTimeline(t.events || []);
-    } catch (err) {
-      document.getElementById("timeline").innerHTML = `<p class="text-danger mb-0">${esc(err.message)}</p>`;
-    }
-  })();
-
-  const commentForm = document.getElementById("comment-form");
-  if (commentForm) {
-    commentForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
+      const kind = form.dataset.kind;
+      const payload = {[select.name]: Number(select.value), remark: remark?.value.trim() || null};
+      const reopening = form.dataset.reopening === "true";
+      workflow.forEach(group => { group.querySelector("select").disabled = group.querySelector("button").disabled = true; });
+      error.textContent = "";
       try {
-        await apiFetch(`/complaints/${id}/comments`, {
-          method: "POST",
-          body: JSON.stringify(formToObject(commentForm)),
-        });
-        commentForm.reset();
-        loadAttachments();
-        const refreshed = await apiFetch(`/complaints/${id}/timeline`);
-        renderTimeline(refreshed.events || []);
+        complaint = await apiFetch(`${path}/${kind}`, {method: "POST", body: JSON.stringify(payload)});
+        if (remark) remark.value = "";
+        delete form.dataset.reopening;
+        renderComplaint();
+        announceSuccess(reopening ? "Complaint reopened." : `${kind[0].toUpperCase() + kind.slice(1)} updated.`);
+        loadTimeline();
       } catch (err) {
-        alert(err.message);
-      }
-    });
-  }
-
-  /* ---- Toast/Notification system ---- */
-  function showToast(message, type = "info", duration = 4000) {
-    const container = document.getElementById("toast-container");
-    if (!container) return;
-  
-    const toastEl = document.createElement("div");
-    toastEl.className = `toast align-items-center text-bg-${type} border-0`;
-    toastEl.role = "alert";
-    toastEl.ariaLive = "assertive";
-    toastEl.ariaAtomic = "true";
-    toastEl.innerHTML = `
-      <div class="d-flex">
-        <div class="toast-body">${esc(message)}</div>
-        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
-      </div>
-    `;
-    container.appendChild(toastEl);
-    const toast = new bootstrap.Toast(toastEl, { delay: duration });
-    toast.show();
-    toastEl.addEventListener("hidden.bs.toast", () => toastEl.remove());
-  }
-
-  /* ---- Reusable Confirmation Modal ---- */
-  function showConfirmModal(title, message, variant = "primary") {
-    return new Promise((resolve) => {
-      const modalEl = document.getElementById("confirm-modal");
-      if (!modalEl) { resolve(false); return; }
-    
-      const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-      document.getElementById("confirmModalLabel").textContent = title;
-      document.getElementById("confirm-message").textContent = message;
-      const okBtn = document.getElementById("confirm-ok");
-      const spinner = document.getElementById("confirm-spinner");
-      const okText = document.getElementById("confirm-ok-text");
-    
-      okBtn.className = `btn btn-${variant}`;
-      okBtn.onclick = null;
-      spinner.classList.add("d-none");
-      okText.textContent = "Confirm";
-    
-      function cleanup(result) {
-        modal.hide();
-        okBtn.onclick = null;
-        modalEl.removeEventListener("hidden.bs.modal", onHidden);
-        resolve(result);
-      }
-    
-      function onHidden() {
-        cleanup(false);
-      }
-    
-      okBtn.onclick = () => cleanup(true);
-      modalEl.addEventListener("hidden.bs.modal", onHidden);
-      modal.show();
-    });
-  }
-
-  /* ---- Assign Staff Modal ---- */
-  let assignStaffModal = null;
-  let allStaff = [];
-
-  async function loadStaffForAssign() {
-    if (allStaff.length > 0) return allStaff;
-    try {
-      const users = await apiFetch("/admin/users?role=STAFF");
-      allStaff = users.filter(u => u.is_active);
-      return allStaff;
-    } catch (err) {
-      console.error("Failed to load staff:", err);
-      return [];
-    }
-  }
-
-  function renderStaffList(staff, search = "") {
-    const list = document.getElementById("assign-staff-list");
-    const loading = document.getElementById("assign-staff-loading");
-    if (loading) loading.remove();
-  
-    const filtered = staff.filter(s => {
-      const q = search.toLowerCase();
-      return s.full_name.toLowerCase().includes(q) ||
-             s.username.toLowerCase().includes(q) ||
-             (s.dept_id && String(s.dept_id).includes(q));
-    });
-  
-    if (filtered.length === 0) {
-      list.innerHTML = `<div class="text-center text-secondary py-4">No staff found</div>`;
-      return;
-    }
-  
-    list.innerHTML = filtered.map(s => `
-      <button type="button" class="list-group-item list-group-item-action d-flex align-items-center gap-3" 
-              data-user-id="${s.user_id}" data-username="${esc(s.username)}">
-        <span class="user-avatar">${esc(s.full_name?.charAt(0) || "?")}</span>
-        <div class="flex-grow-1">
-          <div class="fw-medium">${esc(s.full_name)}</div>
-          <div class="small text-secondary">@${esc(s.username)} ${s.dept_id ? `· Dept ${s.dept_id}` : ""}</div>
-        </div>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="svg-icon text-secondary d-none" aria-hidden="true">
-          <polyline points="20 6 9 17 4 12"/>
-        </svg>
-      </button>
-    `).join("");
-  
-    // Add click handlers
-    list.querySelectorAll("[data-user-id]").forEach(item => {
-      item.addEventListener("click", () => {
-        list.querySelectorAll("[data-user-id]").forEach(i => {
-          i.classList.remove("active");
-          i.querySelector("svg").classList.add("d-none");
-        });
-        item.classList.add("active");
-        item.querySelector("svg").classList.remove("d-none");
-        document.getElementById("assign-staff-confirm").disabled = false;
-        item.dataset.selected = "true";
-      });
-    });
-  }
-
-  function openAssignStaffModal() {
-    const modalEl = document.getElementById("assign-staff-modal");
-    if (!modalEl) return;
-  
-    assignStaffModal = bootstrap.Modal.getOrCreateInstance(modalEl);
-    const searchInput = document.getElementById("assign-staff-search");
-    const confirmBtn = document.getElementById("assign-staff-confirm");
-    const spinner = document.getElementById("assign-staff-spinner");
-    const confirmText = document.getElementById("assign-staff-confirm-text");
-  
-    // Reset state
-    searchInput.value = "";
-    confirmBtn.disabled = true;
-    spinner.classList.add("d-none");
-    confirmText.textContent = "Assign";
-  
-    // Load staff
-    loadStaffForAssign().then(staff => {
-      renderStaffList(staff);
-    });
-  
-    // Search handler
-    searchInput.oninput = () => renderStaffList(allStaff, searchInput.value);
-  
-    // Confirm handler
-    confirmBtn.onclick = async () => {
-      const selected = document.querySelector("#assign-staff-list [data-user-id].active");
-      if (!selected) return;
-    
-      const staffId = selected.dataset.userId;
-      confirmBtn.disabled = true;
-      spinner.classList.remove("d-none");
-      confirmText.textContent = "Assigning...";
-    
-      try {
-        await apiFetch(`/complaints/${id}/assign`, {
-          method: "POST",
-          body: JSON.stringify({ staff_id: parseInt(staffId) })
-        });
-        showToast("Complaint assigned successfully", "success");
-        assignStaffModal.hide();
-        await refreshComplaint();
-      } catch (err) {
-        showToast(err.message, "danger");
+        error.textContent = err.message;
       } finally {
-        confirmBtn.disabled = false;
-        spinner.classList.add("d-none");
-        confirmText.textContent = "Assign";
+        workflow.forEach(group => { group.querySelector("select").disabled = false; updateWorkflow(group); });
       }
-    };
-  
-    // Cleanup on close
-    modalEl.addEventListener("hidden.bs.modal", () => {
-      confirmBtn.onclick = null;
-      searchInput.oninput = null;
-    }, { once: true });
-  
-    assignStaffModal.show();
+    });
   }
 
-  /* ---- Change Department Modal ---- */
-  let changeDeptModal = null;
-  let allDepts = [];
+  function selectQuickStatus(code, reopening) {
+    const select = $("status-select");
+    const form = select.form;
+    select.value = [...select.options].find(opt => opt.dataset.code === code).value;
+    form.dataset.reopening = String(reopening);
+    updateWorkflow(form);
+    $("status-remark").focus();
+  }
+  $("btn-resolve")?.addEventListener("click", () => selectQuickStatus("RESOLVED", false));
+  $("btn-reopen")?.addEventListener("click", () => selectQuickStatus("SUBMITTED", true));
 
-  async function loadDepartments() {
-    if (allDepts.length > 0) return allDepts;
+  async function loadTimeline() {
+    const request = ++timelineRequest;
+    const target = $("timeline");
     try {
-      const res = await apiFetch("/reference/departments");
-      allDepts = res.items || [];
-      return allDepts;
+      const {events} = await apiFetch(`${path}/timeline`);
+      if (request !== timelineRequest) return;
+      const rows = [...events].sort((a, b) => new Date(a.occurred_at) - new Date(b.occurred_at));
+      target.innerHTML = rows.length ? `<ol class="list-unstyled mb-0">${rows.map(event => {
+        const payload = event.payload || {};
+        const label = event.event_type.replaceAll("_", " ").toLowerCase();
+        const change = payload.to_status_code && (STATUS_LABELS[payload.to_status_code] || payload.to_status_code);
+        const notes = [change, payload.body || payload.file_name || payload.remark].filter(Boolean);
+        return `<li class="timeline-item"><strong>${esc(label[0].toUpperCase() + label.slice(1))}</strong>
+          <div class="small text-secondary">${esc(new Date(event.occurred_at).toLocaleString())}${event.actor?.username ? " · " + esc(event.actor.username) : ""}</div>
+          ${notes.length ? `<p class="mb-0 mt-1 complaint-description">${esc(notes.join(" · "))}</p>` : ""}</li>`;
+      }).join("")}</ol>` : '<p class="text-secondary mb-0">No activity recorded yet.</p>';
     } catch (err) {
-      console.error("Failed to load departments:", err);
-      return [];
+      if (request === timelineRequest) target.innerHTML = `<p class="text-danger mb-0">Could not load activity. ${esc(err.message)}</p>`;
     }
   }
 
-  function renderDeptList(depts) {
-    const list = document.getElementById("change-dept-list");
-    const loading = document.getElementById("change-dept-loading");
-    if (loading) loading.remove();
-  
-    if (depts.length === 0) {
-      list.innerHTML = `<div class="text-center text-secondary py-4">No departments found</div>`;
+  comment?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const field = $("comment-body");
+    const button = comment.querySelector("button");
+    const error = comment.querySelector("[data-error]");
+    if (!field.value.trim()) {
+      error.textContent = "Enter a comment before posting.";
+      field.focus();
       return;
     }
-  
-    list.innerHTML = depts.map(d => `
-      <button type="button" class="list-group-item list-group-item-action d-flex align-items-center gap-3"
-              data-dept-id="${d.dept_id}">
-        <div class="flex-grow-1">
-          <div class="fw-medium">${esc(d.dept_name)}</div>
-          <div class="small text-secondary">${esc(d.dept_code)}</div>
-        </div>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="svg-icon text-secondary d-none" aria-hidden="true">
-          <polyline points="20 6 9 17 4 12"/>
-        </svg>
-      </button>
-    `).join("");
-  
-    list.querySelectorAll("[data-dept-id]").forEach(item => {
-      item.addEventListener("click", () => {
-        list.querySelectorAll("[data-dept-id]").forEach(i => {
-          i.classList.remove("active");
-          i.querySelector("svg").classList.add("d-none");
-        });
-        item.classList.add("active");
-        item.querySelector("svg").classList.remove("d-none");
-        document.getElementById("change-dept-confirm").disabled = false;
-      });
-    });
+    button.disabled = true;
+    error.textContent = "";
+    try {
+      await apiFetch(`${path}/comments`, {method: "POST", body: JSON.stringify({body: field.value.trim()})});
+      comment.reset();
+      announceSuccess("Comment posted.");
+      loadTimeline();
+    } catch (err) {
+      error.textContent = err.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  const gallery = $("attachments-grid");
+  const upload = $("upload-photos-btn");
+  const dropzone = $("dropzone-detail");
+  const fileFeedback = $("attach-msg-detail");
+  const picker = photoPicker(dropzone, $("photo-input-detail"), $("preview-grid-detail"), fileFeedback,
+    files => { $("preview-actions").hidden = !files.length; }, () => 3 - (complaint?.attachment_count || 0));
+
+  async function loadPhotos() {
+    const request = ++photoRequest;
+    try {
+      const {items} = await apiFetch(`${path}/attachments`);
+      if (request !== photoRequest) return;
+      complaint.attachment_count = items.length;
+      $("photo-count").textContent = items.length;
+      dropzone.disabled = items.length >= 3;
+      dropzone.querySelector("strong").textContent = items.length >= 3 ? "Photo limit reached" : "Add photos";
+      gallery.innerHTML = items.length ? items.map(photo => `<div><button class="attachment-button" type="button"
+          data-bs-toggle="modal" data-bs-target="#image-modal" data-src="${esc(photo.url)}" data-name="${esc(photo.file_name)}">
+          <img class="attachment-thumb" src="${esc(photo.url)}" alt="" loading="lazy">
+          <span class="small text-secondary">${esc(photo.file_name)}</span></button></div>`).join("")
+        : '<p class="text-secondary mb-0 photo-state">No photos attached.</p>';
+    } catch (err) {
+      if (request !== photoRequest) return;
+      gallery.innerHTML = `<p class="text-danger photo-state">Could not load photos. ${esc(err.message)}</p>`;
+    }
   }
 
-  function openChangeDeptModal() {
-    const modalEl = document.getElementById("change-dept-modal");
-    if (!modalEl) return;
-  
-    changeDeptModal = bootstrap.Modal.getOrCreateInstance(modalEl);
-    const confirmBtn = document.getElementById("change-dept-confirm");
-    const spinner = document.getElementById("change-dept-spinner");
-    const confirmText = document.getElementById("change-dept-confirm-text");
-    const remarkInput = document.getElementById("dept-change-remark");
-  
-    // Reset state
-    remarkInput.value = "";
-    confirmBtn.disabled = true;
-    spinner.classList.add("d-none");
-    confirmText.textContent = "Change Department";
-  
-    // Load departments
-    loadDepartments().then(depts => {
-      renderDeptList(depts);
+  $("image-modal").addEventListener("shown.bs.modal", event => {
+    event.currentTarget.querySelector(".btn-close").focus();
+  });
+  $("image-modal").addEventListener("show.bs.modal", event => {
+    const button = event.relatedTarget;
+    const photo = new Image();
+    photo.className = "img-fluid";
+    photo.alt = $("image-title").textContent = button.dataset.name;
+    photo.src = button.dataset.src;
+    $("image-preview").replaceChildren(photo);
+  });
+  $("image-modal").addEventListener("hidden.bs.modal", () => $("image-preview").replaceChildren());
+  $("clear-photos-btn").addEventListener("click", () => {
+    picker.setFiles([]);
+    fileFeedback.textContent = "";
+    dropzone.focus();
+  });
+  upload.addEventListener("click", async () => {
+    const files = picker.files;
+    dropzone.disabled = true;
+    const buttons = [...$("preview-grid-detail").querySelectorAll("button"), upload, $("clear-photos-btn")];
+    buttons.forEach(button => { button.disabled = true; });
+    const failed = await uploadComplaintPhotos(detail.dataset.id, files, (current, total) => {
+      fileFeedback.textContent = `Uploading photo ${current} of ${total}…`;
     });
-  
-    // Confirm handler
-    confirmBtn.onclick = async () => {
-      const selected = document.querySelector("#change-dept-list [data-dept-id].active");
-      const remark = remarkInput.value.trim();
-      if (!selected || !remark) {
-        showToast("Please select a department and enter a remark", "warning");
-        return;
-      }
-    
-      const deptId = selected.dataset.deptId;
-      confirmBtn.disabled = true;
-      spinner.classList.remove("d-none");
-      confirmText.textContent = "Changing...";
-    
+    picker.setFiles(failed.map(result => result.file));
+    dropzone.disabled = false;
+    buttons.forEach(button => { button.disabled = false; });
+    fileFeedback.innerHTML = failed.length ? `<p class="alert alert-danger mb-0">${failed.map(result => esc(`${result.file.name}: ${result.message}`)).join("<br>")}</p>` : "";
+    if (failed.length < files.length) {
+      announceSuccess(failed.length ? `${files.length - failed.length} photo(s) uploaded.` : "Photos uploaded.");
+      await loadPhotos();
+      loadTimeline();
+    }
+    (failed.length ? upload : dropzone.disabled ? $("attachments-grid").querySelector("button") : dropzone)?.focus();
+  });
+
+  const assign = $("assign-form");
+  if (assign) {
+    const modal = $("assign-staff-modal");
+    const search = $("assign-staff-search");
+    const options = $("assign-staff-options");
+    const button = $("assign-staff-confirm");
+    const error = assign.querySelector("[data-error]");
+    let staff;
+    function renderStaff() {
+      const query = search.value.trim().toLowerCase();
+      const matches = staff.filter(person => `${person.name} ${person.department}`.toLowerCase().includes(query));
+      button.disabled = true;
+      options.innerHTML = matches.length ? matches.map(person => `<label class="staff-option">
+        <input type="radio" name="staff_id" value="${person.staff_id}" required>
+        <span><strong>${esc(person.name)}</strong><br><span class="small text-secondary">${esc(person.department)}</span></span></label>`).join("")
+        : '<p class="text-secondary">No matching staff.</p>';
+    }
+    modal.addEventListener("shown.bs.modal", () => search.focus());
+    modal.addEventListener("show.bs.modal", async () => {
+      staff = undefined;
+      search.value = error.textContent = "";
+      button.disabled = true;
+      options.textContent = "Loading staff…";
       try {
-        await apiFetch(`/complaints/${id}/department`, {
-          method: "POST",
-          body: JSON.stringify({ dept_id: parseInt(deptId), remark })
-        });
-        showToast("Department changed successfully", "success");
-        changeDeptModal.hide();
-        await refreshComplaint();
+        const data = await apiFetch("/admin/reference-data");
+        staff = data.staff.map(person => ({
+          ...person, department: data.departments.find(dept => dept.id === person.dept_id)?.name || "",
+        }));
+        renderStaff();
       } catch (err) {
-        showToast(err.message, "danger");
+        options.textContent = "";
+        error.textContent = `Could not load staff. ${err.message}`;
+      }
+    });
+    search.addEventListener("input", () => { if (staff) renderStaff(); });
+    options.addEventListener("change", () => { button.disabled = false; });
+    assign.addEventListener("submit", async event => {
+      event.preventDefault();
+      button.disabled = true;
+      search.disabled = true;
+      error.textContent = "";
+      const staff_id = Number(new FormData(assign).get("staff_id"));
+      $("assign-staff-list").disabled = true;
+      try {
+        complaint = await apiFetch(`${path}/assign`, {method: "POST", body: JSON.stringify({staff_id})});
+        renderComplaint();
+        bootstrap.Modal.getInstance(modal).hide();
+        announceSuccess("Complaint assigned.");
+        loadTimeline();
+      } catch (err) {
+        error.textContent = err.message;
+        button.disabled = false;
       } finally {
-        confirmBtn.disabled = false;
-        spinner.classList.add("d-none");
-        confirmText.textContent = "Change Department";
-      }
-    };
-  
-    modalEl.addEventListener("hidden.bs.modal", () => {
-      confirmBtn.onclick = null;
-    }, { once: true });
-  
-    changeDeptModal.show();
-  }
-
-  /* ---- Quick action buttons (admin/staff) ---- */
-  const assignBtn = document.getElementById("btn-assign");
-  const unassignBtn = document.getElementById("btn-unassign");
-  const changeDeptBtn = document.getElementById("btn-change-dept");
-  const resolveBtn = document.getElementById("btn-resolve");
-  const reopenBtn = document.getElementById("btn-reopen");
-
-  async function refreshComplaint() {
-    try {
-      const c = await apiFetch(`/complaints/${id}`);
-      currentStatusId = c.status_id;
-      currentPriorityId = c.priority_id;
-      currentCategoryId = c.category_id;
-      currentDeptId = c.dept_id;
-      if (statusSelect) statusSelect.value = c.status_id || "";
-      if (prioritySelect) prioritySelect.value = c.priority_id || "";
-      if (categorySelect) categorySelect.value = c.category_id || "";
-      if (deptSelect) deptSelect.value = c.dept_id || "";
-      updateActionButtons();
-      filterStatusOptions();
-      updateStatusRemark();
-      loadAttachments();
-      const t = await apiFetch(`/complaints/${id}/timeline`);
-      renderTimeline(t.events || []);
-      updateQuickActionButtons(c);
-    } catch (err) {
-      console.error("Failed to refresh complaint:", err);
-    }
-  }
-
-  function updateQuickActionButtons(c) {
-    const user = window.currentUser;
-    if (!user || (user.role !== "STAFF" && user.role !== "ADMIN")) {
-      [assignBtn, unassignBtn, changeDeptBtn, resolveBtn, reopenBtn].forEach(b => { if (b) b.style.display = "none"; });
-      return;
-    }
-
-    const isAssigned = !!c.assigned_to;
-    const isResolved = ["RESOLVED", "CLOSED"].includes(c.status_code);
-    const isRejected = c.status_code === "REJECTED";
-
-    // Assign - show if not assigned
-    if (assignBtn) assignBtn.style.display = isAssigned ? "none" : "inline-flex";
-    // Unassign - show if assigned
-    if (unassignBtn) unassignBtn.style.display = isAssigned ? "inline-flex" : "none";
-    // Change department - admin only
-    if (changeDeptBtn) changeDeptBtn.style.display = user.role === "ADMIN" ? "inline-flex" : "none";
-    // Resolve - show if not resolved/closed/rejected
-    if (resolveBtn) resolveBtn.style.display = (isResolved || isRejected) ? "none" : "inline-flex";
-    // Reopen - show if resolved/closed (admin only)
-    if (reopenBtn) reopenBtn.style.display = (user.role === "ADMIN" && isResolved) ? "inline-flex" : "none";
-  }
-
-  if (assignBtn) {
-    assignBtn.addEventListener("click", () => openAssignStaffModal());
-  }
-
-  if (unassignBtn) {
-    unassignBtn.addEventListener("click", async () => {
-      const confirmed = await showConfirmModal("Unassign Complaint", "Are you sure you want to unassign this complaint?", "secondary");
-      if (!confirmed) return;
-    
-      try {
-        const assignments = await apiFetch(`/complaints/${id}/assignments`);
-        if (assignments.items && assignments.items.length > 0) {
-          const currentAssignment = assignments.items.find(a => !a.unassigned_at);
-          if (currentAssignment) {
-            await apiFetch(`/complaints/${id}/assign/${currentAssignment.assignment_id}/unassign`, { method: "POST" });
-            showToast("Complaint unassigned", "success");
-            await refreshComplaint();
-          }
-        }
-      } catch (err) {
-        showToast(err.message, "danger");
+        search.disabled = $("assign-staff-list").disabled = false;
       }
     });
   }
 
-  if (changeDeptBtn) {
-    changeDeptBtn.addEventListener("click", () => openChangeDeptModal());
+  async function loadDetail() {
+    const state = $("detail-state");
+    state.innerHTML = '<span class="spinner" aria-hidden="true"></span> Loading complaint…';
+    try {
+      complaint = await apiFetch(path);
+      renderComplaint();
+      state.hidden = true;
+      $("detail-main").hidden = false;
+      loadPhotos();
+      loadTimeline();
+      if (workflow.length && mayWork()) loadWorkflow();
+    } catch (err) {
+      const unavailable = [403, 404].includes(err.status);
+      state.innerHTML = unavailable ? '<p>This complaint is unavailable to your account.</p>'
+        : `<p>Could not load the complaint. ${esc(err.message)}</p><button class="btn btn-secondary" type="button">Retry</button>`;
+      state.querySelector("button")?.addEventListener("click", loadDetail);
+    }
   }
-
-  if (resolveBtn) {
-      resolveBtn.addEventListener("click", async () => {
-        const confirmed = await showConfirmModal("Resolve Complaint", "Mark this complaint as resolved?", "success");
-        if (!confirmed) return;
-
-        try {
-          // Need to get the status_id for RESOLVED
-          const statusesRes = await apiFetch("/reference/statuses");
-          const statuses = statusesRes.items || [];
-          const resolvedStatus = statuses.find(s => s.status_code === "RESOLVED");
-          if (!resolvedStatus) throw new Error("RESOLVED status not found");
-        
-          await apiFetch(`/complaints/${id}/status`, {
-            method: "POST",
-            body: JSON.stringify({ status_id: resolvedStatus.status_id, remark: "Resolved via quick action" })
-          });
-          showToast("Complaint marked as resolved", "success");
-          await refreshComplaint();
-        } catch (err) {
-          showToast(err.message, "danger");
-        }
-      });
-    }
-
-    if (reopenBtn) {
-      reopenBtn.addEventListener("click", async () => {
-        const confirmed = await showConfirmModal("Reopen Complaint", "Reopen this resolved complaint?", "warning");
-        if (!confirmed) return;
-
-        try {
-          // Need to get the status_id for SUBMITTED (reopen goes back to SUBMITTED)
-          const statusesRes = await apiFetch("/reference/statuses");
-          const statuses = statusesRes.items || [];
-          const submittedStatus = statuses.find(s => s.status_code === "SUBMITTED");
-          if (!submittedStatus) throw new Error("SUBMITTED status not found");
-        
-          await apiFetch(`/complaints/${id}/status`, {
-            method: "POST",
-            body: JSON.stringify({ status_id: submittedStatus.status_id, remark: "Reopened via quick action" })
-          });
-          showToast("Complaint reopened", "success");
-          await refreshComplaint();
-        } catch (err) {
-          showToast(err.message, "danger");
-        }
-      });
-    }
-
-  // Initialize quick action buttons after complaint loads
-  // This will be called from the main load function
-  window.updateQuickActionButtons = updateQuickActionButtons;
-  window.refreshComplaint = refreshComplaint;
+  loadDetail();
 }

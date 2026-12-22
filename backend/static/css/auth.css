@@ -130,20 +130,31 @@ body {
   padding-inline-end: 3rem;
 }
 
-.auth-password-roll {
+.auth-password-roll,
+.auth-password-roll-strip,
+.auth-form .auth-password-roll-input {
   position: absolute;
-  inset: 0 3rem 0 0.85rem;
-  display: flex;
-  align-items: center;
-  overflow: hidden;
-  padding-inline-start: 1px;
+  inset: 0;
   pointer-events: none;
-  white-space: nowrap;
 }
 
-.auth-password input.auth-roll-active {
-  color: transparent;
+.auth-password-roll {
+  overflow: clip;
+}
+
+.auth-form .auth-password-roll-input {
+  border-color: transparent;
+  background: transparent;
+}
+
+.auth-form .auth-password-roll-rest {
+  background: var(--campus-bg);
+  background-clip: padding-box;
+}
+
+.auth-password input.auth-password-animating {
   -webkit-text-fill-color: transparent;
+  color: transparent;
 }
 
 .auth-password input[aria-invalid="true"] {
@@ -202,7 +213,7 @@ body {
   color: var(--campus-text);
 }
 
-.auth-password [aria-pressed="false"] .eye-slash {
+.auth-password [aria-pressed="true"] .eye-slash {
   display: none;
 }
 
@@ -261,10 +272,6 @@ body {
 
 .auth-panel:not([data-auth-processing]) .auth-beam {
   display: none;
-}
-
-@media (max-width: 480px) {
-  .auth-password-roll { font-size: 1rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
