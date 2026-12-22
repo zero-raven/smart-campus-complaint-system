@@ -107,7 +107,7 @@ async function apiFetch(path, options = {}) {
   const response = await fetch(`${API}${path}`, Object.assign({}, rest, { body, headers, credentials: "include" }));
   
   // If token expired, try to refresh and retry once
-  if (response.status === 401) {
+  if (response.status === 401 && path !== "/auth/login") {
     try {
       const newToken = await refreshAccessToken();
       headers["Authorization"] = `Bearer ${newToken}`;
@@ -149,47 +149,6 @@ function formToObject(form) {
     if (value !== "") out[key] = value;
   });
   return out;
-}
-
-/* ---- Login ---- */
-const loginForm = document.getElementById("login-form");
-if (loginForm) {
-  loginForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const msg = document.getElementById("login-msg");
-    msg.innerHTML = '<div class="alert alert-info">Signing in...</div>';
-    try {
-      const data = await apiFetch("/auth/login", {
-        method: "POST",
-        body: JSON.stringify(formToObject(loginForm)),
-      });
-      setTokens(data.access_token, data.refresh_token);
-      msg.innerHTML = `<div class="alert alert-success">Welcome, ${data.user.full_name}. Redirecting...</div>`;
-      setTimeout(() => (window.location.href = "/complaints"), 600);
-    } catch (err) {
-      msg.innerHTML = `<div class="alert alert-danger">${err.message}</div>`;
-    }
-  });
-}
-
-/* ---- Register ---- */
-const registerForm = document.getElementById("register-form");
-if (registerForm) {
-  registerForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const msg = document.getElementById("register-msg");
-    msg.innerHTML = '<div class="alert alert-info">Creating account...</div>';
-    try {
-      const data = await apiFetch("/auth/register", {
-        method: "POST",
-        body: JSON.stringify(formToObject(registerForm)),
-      });
-      msg.innerHTML = `<div class="alert alert-success">Account created for ${data.username}. You can sign in now.</div>`;
-      registerForm.reset();
-    } catch (err) {
-      msg.innerHTML = `<div class="alert alert-danger">${err.message}</div>`;
-    }
-  });
 }
 
 /* ---- Complaint list ---- */

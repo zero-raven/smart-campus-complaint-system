@@ -1,5 +1,7 @@
 # DESIGN.md — Smart Campus Complaint System
 
+This is the previous visual direction. Use the [current Smart Campus design system](../DESIGN.md) for the ongoing redesign.
+
 ## Art direction contract (post-redesign)
 Register: system (multi-screen DBMS/admin)
 

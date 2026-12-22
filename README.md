@@ -62,6 +62,48 @@ smart-campus-complaints/
 └── docs/              architecture, erd, ml_report, test_matrix, viva notes
 ```
 
+## Frontend preview with stub data
+
+This preview runs the existing Jinja pages, static assets, and a stub API on
+localhost. It needs Python 3.10+ and the packages below. You can leave PostgreSQL,
+MongoDB, Docker, and the production app stopped.
+
+From the repo root in PowerShell:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-ui-preview.txt
+.\.venv\Scripts\python.exe -m uvicorn scripts.ui_preview:app --host 127.0.0.1 --port 8001 --reload
+```
+
+Open [the preview](http://127.0.0.1:8001). Sign in as `demo_student`,
+`demo_staff`, `demo_admin`, or `demo_viewer`. All four use
+`PreviewOnly123`. Use synthetic details when testing registration and uploads.
+The existing templates load Bootstrap and Chart.js from jsDelivr, so those
+assets need internet access or a browser cache.
+
+Edit the templates and static assets directly, then refresh the browser. Create a
+complaint, add a comment or photo, and open the detail page to see changes
+across requests. Restart the preview to reset its data. The reload process also
+resets data when Python source changes.
+
+Set `$env:CAMPUS_PREVIEW_SCENARIO = 'empty'` before starting to see empty
+lists and charts. Use `'slow'` for 1.5-second API delays or `'error'` for
+simulated API failures. Sign-in works in each scenario. Set the value back to
+`'normal'` for the default fixtures. Assignment lookup, unassign, and model
+activation currently have no backend routes and return 404 in the preview.
+Retraining adds a synthetic model entry immediately.
+
+For a future React Bits change, add the selected component and dependencies to
+a Vite build. Output the bundle to a dedicated subdirectory of
+`backend/static` and mount it from the chosen Jinja template. A full React
+page can use a thin Jinja template with the same route. Use `vite build --watch`
+while editing React and keep data calls relative to `/api/v1` so the same
+preview serves both Jinja and React pages.
+
+Run the database-free checks with
+`.\.venv\Scripts\python.exe -m scripts.smoke_ui_preview`.
+
 ## Setup
 
 ### 1. Prerequisites

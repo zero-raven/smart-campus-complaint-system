@@ -747,7 +747,7 @@ body::before {
   font-weight: 600;
   font-size: 0.875rem;
   flex-shrink: 0;
-  box-shadow: 0 0 0 2px var(--bg), 0 2px 8px rgba(46,196,182,0.15);
+  box-shadow: 0 0 0 2px var(--bg);
 }
 .user-avatar.lg {
   width: 44px;
@@ -779,7 +779,7 @@ body::before {
   padding: var(--space-3);
 }
 .dropdown-header .user-avatar {
-  box-shadow: 0 0 0 2px var(--surface-1), 0 4px 16px rgba(46,196,182,0.2);
+  box-shadow: 0 0 0 2px var(--surface-1);
 }
 
 /* Dropdown item with icon */

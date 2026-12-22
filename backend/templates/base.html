@@ -63,9 +63,9 @@
                   {% endif %}
                 </div>
                 {% if user.usn %}
-                <div class="small text-muted mb-1">USN: {{ user.usn }}</div>
+                <div class="small text-secondary mb-1">USN: {{ user.usn }}</div>
                 {% endif %}
-                <div class="small text-muted">Email: {{ user.email }}</div>
+                <div class="small text-secondary">Email: {{ user.email }}</div>
               </div>
             </li>
             <li><hr class="dropdown-divider"></li>
@@ -92,12 +92,6 @@
 <main class="container py-3 py-md-4 flex-grow-1">
   {% block content %}{% endblock %}
 </main>
-
-<footer class="container py-3 border-top">
-  <small class="d-block text-center text-muted">
-    DBMS CD252IA &middot; 1RV24CS176 &middot; 1RV24CS174
-  </small>
-</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>

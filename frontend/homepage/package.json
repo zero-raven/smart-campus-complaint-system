@@ -1,0 +1,23 @@
+{
+  "name": "smart-campus-homepage",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "build:auth": "vite build --config vite.auth.config.js"
+  },
+  "dependencies": {
+    "clsx": "^2.1.1",
+    "flubber": "^0.4.2",
+    "lucide-react": "^1.95.0",
+    "motion": "^12.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tailwind-merge": "^3.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.0",
+    "tailwindcss": "^4.1.0",
+    "vite": "^7.0.0"
+  }
+}
