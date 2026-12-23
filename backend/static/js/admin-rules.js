@@ -1,165 +1,197 @@
-/* Admin triage rule editor. */
-
+/* Triage rule inventory, creation, and dry run. */
 const rulesBody = document.getElementById("rules-body");
 const ruleForm = document.getElementById("rule-form");
+const fields = document.getElementById("rule-fields");
 const ruleMsg = document.getElementById("rule-msg");
+const inventoryFeedback = document.getElementById("inventory-feedback");
+const ruleCount = document.getElementById("rule-count");
+const createButton = document.getElementById("create-rule-btn");
+const categoryField = ruleForm.elements.category_id;
+const departmentField = ruleForm.elements.dept_id;
+const keywordField = ruleForm.elements.keyword;
+const typeField = ruleForm.elements.rule_type;
+const previewBtn = document.getElementById("preview-btn");
+const previewText = document.getElementById("preview-text");
+const previewResult = document.getElementById("preview-result");
+let reference;
+let previewSequence = 0;
+let inventorySequence = 0;
 
-let reference = { categories: [], departments: [], priorities: [] };
+const ruleNames = Object.fromEntries([...typeField.options].map(option => [option.value, option.textContent]));
+function referenceLabel(group, id, fallback) {
+  const item = reference?.[group].find(row => row.id === id);
+  return item?.name || item?.code || fallback || "—";
+}
 
-function option(value, label, selected) {
-  const el = document.createElement("option");
-  el.value = value;
-  el.textContent = label;
-  if (selected) el.selected = true;
-  return el;
+function updateFields() {
+  const keyword = typeField.value === "KEYWORD";
+  categoryField.required = keyword || typeField.value === "CATEGORY_DEFAULT";
+  departmentField.required = typeField.value === "DEPARTMENT_DEFAULT";
+  keywordField.required = keyword;
+  keywordField.disabled = !keyword;
+  document.getElementById("keyword-field").hidden = !keyword;
 }
 
 async function loadReference() {
+  ruleMsg.textContent = "Loading rule options…";
   try {
     reference = await apiFetch("/admin/reference-data");
-    const cat = document.getElementById("category-select");
-    const dept = document.getElementById("dept-select");
-    const prio = document.getElementById("priority-select");
-
-    cat.innerHTML = "";
-    cat.appendChild(option("", "(none)"));
-    reference.categories.forEach((c) => cat.appendChild(option(c.id, c.name)));
-
-    dept.innerHTML = "";
-    dept.appendChild(option("", "(none)"));
-    reference.departments.forEach((d) => dept.appendChild(option(d.id, d.name)));
-
-    prio.innerHTML = "";
-    reference.priorities.forEach((p) =>
-      prio.appendChild(option(p.id, `${p.code} (${p.sla_hours}h)`, p.code === "MEDIUM"))
-    );
+    const groups = {categories: categoryField, departments: departmentField, priorities: ruleForm.elements.priority_id};
+    for (const [key, select] of Object.entries(groups)) {
+      select.replaceChildren(new Option("Select " + select.labels[0].textContent.toLowerCase(), ""));
+      for (const item of reference[key]) {
+        const defaultPriority = key === "priorities" && item.code === "MEDIUM";
+        select.add(new Option(item.name || item.code, item.id, defaultPriority, defaultPriority));
+      }
+    }
+    fields.disabled = false;
+    updateFields();
+    ruleMsg.textContent = "";
   } catch (err) {
-    ruleMsg.innerHTML = `<div class="alert alert-danger small">Could not load reference data: ${err.message}</div>`;
+    ruleMsg.innerHTML = `<p class="text-danger">${esc(err.message)}</p><button class="btn btn-secondary btn-sm" type="button">Retry rule options</button>`;
+    ruleMsg.querySelector("button").addEventListener("click", async () => { await loadReference(); loadRules(); });
   }
 }
 
 async function loadRules() {
+  const request = ++inventorySequence;
+  rulesBody.setAttribute("aria-busy", "true");
   try {
-    const rules = await apiFetch("/admin/rules");
-    document.getElementById("rule-count").textContent = `${rules.length} rule(s)`;
-
-    if (!rules.length) {
-      rulesBody.innerHTML = '<tr><td colspan="9" class="text-muted">No rules configured.</td></tr>';
-      return;
-    }
-
-    rulesBody.innerHTML = rules
-      .map(
-        (r) => `<tr class="${r.is_active ? "" : "opacity-50"}">
-          <td>${r.rule_id}</td>
-          <td><code class="small">${r.rule_type}</code></td>
-          <td>${r.category_code || "-"}</td>
-          <td>${r.dept_code || "-"}</td>
-          <td>${r.keyword || "-"}</td>
-          <td>${r.priority_code || "-"}</td>
-          <td>${r.match_weight}</td>
-          <td>${r.is_active
-            ? '<span class="badge text-bg-success">active</span>'
-            : '<span class="badge text-bg-secondary">disabled</span>'}</td>
-          <td>${r.is_active
-            ? `<button class="btn btn-sm btn-outline-secondary deactivate-btn" data-id="${r.rule_id}">Disable</button>`
-            : ""}</td>
-        </tr>`
-      )
-      .join("");
-
-    rulesBody.querySelectorAll(".deactivate-btn").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        try {
-          await apiFetch(`/admin/rules/${btn.dataset.id}/deactivate`, { method: "POST" });
-          loadRules();
-        } catch (err) {
-          alert(err.message);
-        }
-      });
-    });
+    const [rules] = await Promise.all([apiFetch("/admin/rules"), referenceReady]);
+    if (request !== inventorySequence) return;
+    ruleCount.textContent = `${rules.length} ${rules.length === 1 ? "rule" : "rules"}`;
+    rulesBody.innerHTML = rules.length ? rules.map(rule => {
+      const category = referenceLabel("categories", rule.category_id, rule.category_code);
+      const department = referenceLabel("departments", rule.dept_id, rule.dept_code);
+      const priority = referenceLabel("priorities", rule.priority_id, rule.priority_code);
+      return `<tr role="row">
+        <th scope="row" role="rowheader"><span class="queue-ticket">Rule ${rule.rule_id}</span>${esc(ruleNames[rule.rule_type] || rule.rule_type)}</th>
+        <td role="cell" data-label="Matches">${esc(category !== "—" ? category : department)}
+          ${rule.keyword ? `<div class="small text-secondary">Keyword · ${esc(rule.keyword)}</div>` : ""}
+          <div class="small text-secondary">Weight ${esc(rule.match_weight)}</div></td>
+        <td role="cell" data-label="Priority and routing">${esc(priority)}
+          ${rule.dept_id ? `<div class="small text-secondary">${esc(department)}</div>` : ""}</td>
+        <td role="cell" data-label="State"><span class="badge bg-secondary">${rule.is_active ? "Active" : "Inactive"}</span>
+          ${rule.is_active ? `<button class="btn btn-outline-secondary btn-sm d-block mt-2 deactivate-btn" type="button"
+            data-id="${rule.rule_id}" aria-label="Deactivate rule ${rule.rule_id}">Deactivate</button>` : ""}</td>
+      </tr>`;
+    }).join("") : '<tr role="row"><td role="cell" colspan="4" class="text-secondary">No rules configured.</td></tr>';
   } catch (err) {
-    rulesBody.innerHTML = `<tr><td colspan="9" class="text-danger">${err.message}</td></tr>`;
+    if (request !== inventorySequence) return;
+    ruleCount.textContent = "Rules unavailable";
+    rulesBody.innerHTML = `<tr role="row"><td role="cell" colspan="4"><p class="text-danger">${esc(err.message)}</p>
+      <button type="button" class="btn btn-secondary btn-sm" id="retry-rules">Retry rules</button></td></tr>`;
+  } finally {
+    if (request === inventorySequence) rulesBody.setAttribute("aria-busy", "false");
   }
 }
 
-if (ruleForm) {
-  ruleForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    ruleMsg.innerHTML = '<div class="alert alert-info py-1 small">Saving rule...</div>';
-
-    const raw = formToObject(ruleForm);
-    const payload = {
-      rule_type: raw.rule_type,
-      category_id: raw.category_id ? Number(raw.category_id) : null,
-      dept_id: raw.dept_id ? Number(raw.dept_id) : null,
-      priority_id: raw.priority_id ? Number(raw.priority_id) : null,
-      keyword: raw.keyword || null,
-      match_weight: raw.match_weight ? Number(raw.match_weight) : 0,
-    };
-
-    try {
-      const created = await apiFetch("/admin/rules", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
-      ruleMsg.innerHTML = `<div class="alert alert-success py-1 small">
-        Rule ${created.rule_id} created. It applies to the very next complaint.
-      </div>`;
-      ruleForm.reset();
-      loadRules();
-    } catch (err) {
-      ruleMsg.innerHTML = `<div class="alert alert-danger py-1 small">${err.message}</div>`;
-    }
-  });
-
-  (async () => {
-    await loadReference();
+rulesBody.addEventListener("click", async event => {
+  if (event.target.closest("#retry-rules")) { loadRules(); return; }
+  const button = event.target.closest(".deactivate-btn");
+  if (!button) return;
+  button.disabled = true;
+  inventoryFeedback.textContent = "";
+  try {
+    await apiFetch(`/admin/rules/${button.dataset.id}/deactivate`, {method: "POST"});
+    inventoryFeedback.textContent = `Rule ${button.dataset.id} deactivated.`;
     await loadRules();
-  })();
+    inventoryFeedback.focus();
+  } catch (err) {
+    inventoryFeedback.innerHTML = `<p class="text-danger mb-0">${esc(err.message)}</p>`;
+    button.disabled = false;
+  }
+});
+
+typeField.addEventListener("change", updateFields);
+ruleForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const raw = formToObject(ruleForm);
+  if (!raw.category_id && !raw.dept_id) {
+    ruleMsg.textContent = "Choose a category or department.";
+    categoryField.focus();
+    return;
+  }
+  if (typeField.value === "KEYWORD" && !raw.keyword?.trim()) {
+    ruleMsg.textContent = "Enter a keyword.";
+    keywordField.focus();
+    return;
+  }
+  const payload = {
+    rule_type: raw.rule_type,
+    category_id: Number(raw.category_id) || null,
+    dept_id: Number(raw.dept_id) || null,
+    priority_id: Number(raw.priority_id) || null,
+    keyword: raw.keyword?.trim() || null,
+    match_weight: Number(raw.match_weight) || 0,
+  };
+  fields.disabled = true;
+  createButton.textContent = "Creating rule…";
+  ruleMsg.textContent = "";
+  try {
+    const saved = await apiFetch("/admin/rules", {method: "POST", body: JSON.stringify(payload)});
+    ruleMsg.textContent = `Rule ${saved.rule_id} created.`;
+    ruleForm.reset();
+    updateFields();
+    loadRules();
+  } catch (err) {
+    ruleMsg.innerHTML = `<p class="text-danger mb-0">${esc(err.message)}</p>`;
+  } finally {
+    fields.disabled = false;
+    createButton.textContent = "Create rule";
+  }
+});
+
+function resetPreviewResult() {
+  ++previewSequence;
+  previewResult.textContent = "";
+  previewBtn.disabled = false;
 }
+previewText.addEventListener("input", resetPreviewResult);
+document.getElementById("preview-fill-example").addEventListener("click", () => {
+  previewText.value = "The tap outside the Hostel A washroom is leaking and the floor is flooded.";
+  resetPreviewResult();
+  previewText.focus();
+});
+document.getElementById("clear-preview").addEventListener("click", () => {
+  previewText.value = "";
+  resetPreviewResult();
+  previewText.focus();
+});
+previewBtn.addEventListener("click", async () => {
+  const description = previewText.value.trim();
+  if (description.length < 3) {
+    previewResult.textContent = "Enter at least 3 characters to run a preview.";
+    previewText.focus();
+    return;
+  }
+  const request = ++previewSequence;
+  previewBtn.disabled = true;
+  previewResult.textContent = "Running preview…";
+  try {
+    const classification = await apiFetch("/ml/classify", {
+      method: "POST", body: JSON.stringify({subject: "Preview", description}),
+    });
+    if (request !== previewSequence) return;
+    const result = await apiFetch("/admin/rules/preview", {
+      method: "POST", body: JSON.stringify({category_id: classification.predicted_category_id, description}),
+    });
+    if (request !== previewSequence) return;
+    previewResult.innerHTML = `<div class="dry-run-result">
+      <h3 class="section-title mb-2">Preview result</h3>
+      <dl class="workspace-data mb-0">
+        <dt>Category</dt><dd>${esc(result.category_name || referenceLabel("categories", classification.predicted_category_id, classification.predicted_category_code))}</dd>
+        <dt>Priority</dt><dd>${esc(result.priority_name || referenceLabel("priorities", result.priority_id, result.priority_code))}</dd>
+        <dt>Department</dt><dd>${esc(result.dept_name || referenceLabel("departments", result.dept_id))}</dd>
+      </dl>
+      ${result.matched_rules?.length ? `<p class="text-secondary small mt-2 mb-0">Matched ${result.matched_rules.map(rule => esc(ruleNames[rule.type] || rule.type)).join(", ")}.</p>` : ""}
+    </div>`;
+  } catch (err) {
+    if (request === previewSequence) previewResult.innerHTML = `<p class="text-danger mb-0">${esc(err.message)}</p>`;
+  } finally {
+    if (request === previewSequence) previewBtn.disabled = false;
+  }
+});
 
-const previewBtn = document.getElementById("preview-btn");
-if (previewBtn) {
-  previewBtn.addEventListener("click", async () => {
-    const description = document.getElementById("preview-text").value.trim();
-    const box = document.getElementById("preview-result");
-
-    if (description.length < 3) {
-      box.innerHTML = '<div class="alert alert-secondary py-1 small">Enter some text first.</div>';
-      return;
-    }
-
-    box.innerHTML = '<div class="alert alert-info py-1 small">Classifying...</div>';
-    try {
-      // Classify first to find the category, then preview the rule outcome.
-      const c = await apiFetch("/ml/classify", {
-        method: "POST",
-        body: JSON.stringify({ subject: "preview", description }),
-      });
-      const preview = await apiFetch("/admin/rules/preview", {
-        method: "POST",
-        body: JSON.stringify({ category_id: c.predicted_category_id, description }),
-      });
-
-      const cat = reference.categories.find((x) => x.id === c.predicted_category_id);
-      const prio = reference.priorities.find((x) => x.id === preview.priority_id);
-      const dept = reference.departments.find((x) => x.id === preview.dept_id);
-
-      const rules = (preview.matched_rules || [])
-        .map((r) => `<code class="me-1 small">${r.type}${r.keyword ? `: ${r.keyword}` : ""}</code>`)
-        .join(" ");
-
-      box.innerHTML = `<div class="alert alert-light border small">
-        <div><strong>Category:</strong> ${cat ? cat.name : c.predicted_category_code}
-             (${(c.confidence * 100).toFixed(1)}% confidence${c.is_fallback ? ", heuristic" : ""})</div>
-        <div><strong>Priority:</strong> ${prio ? prio.code : preview.priority_id}
-             via <em>${preview.priority_source}</em></div>
-        <div><strong>Department:</strong> ${dept ? dept.name : preview.dept_id}</div>
-        ${rules ? `<div class="mt-1">Rules matched: ${rules}</div>` : ""}
-      </div>`;
-    } catch (err) {
-      box.innerHTML = `<div class="alert alert-danger py-1 small">${err.message}</div>`;
-    }
-  });
-}
+const referenceReady = loadReference();
+loadRules();

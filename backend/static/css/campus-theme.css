@@ -1,0 +1,26 @@
+@font-face {
+  font-family: Inter;
+  src: url("/static/fonts/inter-variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --campus-font: Inter, -apple-system, system-ui, sans-serif;
+  --campus-bg: #000;
+  --campus-surface: #121212;
+  --campus-text: #fff;
+  --campus-muted: #a0a0a0;
+  --campus-border: #333;
+  --campus-control-border: #6b6b6b;
+  --campus-primary: #ededed;
+  --campus-primary-hover: #fff;
+  --campus-error: #ffb4ae;
+  --campus-surface-hover: #202020;
+  --campus-status-info: #c1dcff;
+  --campus-status-progress: #ffdb9d;
+  --campus-status-completed: #bce8cb;
+  --campus-radius-control: 6px;
+  --campus-radius-panel: 12px;
+}

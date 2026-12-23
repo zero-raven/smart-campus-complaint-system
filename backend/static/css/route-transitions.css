@@ -1,0 +1,111 @@
+@property --route-iris-out {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --route-iris-in {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+html {
+  background-color: #000;
+}
+
+::view-transition {
+  background: #000;
+  pointer-events: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+  filter: grayscale(1);
+}
+
+html:active-view-transition-type(curtain)::view-transition-group(root) {
+  animation-duration: 420ms;
+}
+
+html:active-view-transition-type(curtain)::view-transition-old(root) {
+  animation: route-curtain-close 175ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+html:active-view-transition-type(curtain)::view-transition-new(root) {
+  animation: route-curtain-open 245ms cubic-bezier(0.16, 1, 0.3, 1) 175ms both;
+}
+
+@keyframes route-curtain-close {
+  from { clip-path: inset(0); }
+  to { clip-path: inset(50% 0); }
+}
+
+@keyframes route-curtain-open {
+  from { clip-path: inset(50% 0); }
+  to { clip-path: inset(0); }
+}
+
+html:active-view-transition-type(iris)::view-transition-group(root) {
+  animation-duration: 480ms;
+}
+
+html:active-view-transition-type(iris)::view-transition-old(root) {
+  clip-path: circle(var(--route-iris-out) at 50% 50%);
+}
+
+html:active-view-transition-type(iris)::view-transition-new(root) {
+  clip-path: circle(var(--route-iris-in) at 50% 50%);
+}
+
+html:active-view-transition-type(iris) {
+  --route-iris-out: 150vmax;
+}
+
+html:active-view-transition-type(pixel)::view-transition-group(root) {
+  animation-duration: 300ms;
+}
+
+html:active-view-transition-type(pixel)::view-transition-new(root) {
+  animation: route-pixel-swap 300ms step-end both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-route-entry]::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 2147483647;
+    background: #000;
+    pointer-events: none;
+  }
+
+  html[data-route-entry="pixel"]::after {
+    animation: route-pixel-cover 300ms step-end both;
+  }
+
+  html[data-route-entry="curtain"]::after {
+    animation: route-curtain-cover 245ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  html[data-route-entry="iris"]::after {
+    mask-image: radial-gradient(circle at center, transparent var(--route-iris-in), #000 calc(var(--route-iris-in) + 1px));
+    animation: route-iris-cover 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@keyframes route-curtain-cover {
+  from {
+    clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 0 50%, 100% 50%, 100% 50%, 0 50%, 0 0);
+  }
+  to {
+    clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 0 0, 100% 0, 100% 100%, 0 100%, 0 0);
+  }
+}
+
+@keyframes route-iris-cover {
+  from { --route-iris-in: 0px; }
+  to { --route-iris-in: 150vmax; }
+}

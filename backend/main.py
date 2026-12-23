@@ -17,6 +17,7 @@ from fastapi.templating import Jinja2Templates
 
 from backend.core.config import PROJECT_ROOT, get_settings
 from backend.core.logging import configure_logging, get_logger
+from backend.core.permissions import Action, is_allowed
 from backend.services.outbox_relay import start_relay, stop_relay
 
 logger = get_logger(__name__)
@@ -84,6 +85,7 @@ def create_app() -> FastAPI:
     if TEMPLATES_DIR.exists():
         app.state.templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
         app.state.templates.env.globals["app_name"] = settings.app_name
+        app.state.templates.env.globals.update(workspace_allowed=is_allowed, WorkspaceAction=Action)
 
     if STATIC_DIR.exists():
         app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")

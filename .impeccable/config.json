@@ -1,0 +1,50 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-22T07:44:54.744Z",
+        "reason": "User confirmed the Modern Login and Signup reference as the visual identity, and its published preview specifies Inter."
+      },
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          "backend/templates/index.html"
+        ],
+        "createdAt": "2026-12-22T08:38:46.670Z",
+        "reason": "User explicitly requested Aceternity Spotlight New as the homepage background. Its runtime gradients use only translucent white over black."
+      },
+      {
+        "rule": "design-system-font",
+        "value": "sf pro text",
+        "files": [
+          "backend/templates/base.html"
+        ],
+        "createdAt": "2026-12-22T14:00:54.440Z",
+        "reason": "User confirmed: intentional existing design choices."
+      },
+      {
+        "rule": "design-system-font",
+        "value": "sf pro display",
+        "files": [
+          "backend/templates/base.html"
+        ],
+        "createdAt": "2026-12-22T14:00:54.634Z",
+        "reason": "User confirmed: intentional existing design choices."
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "backend/templates/base.html"
+        ],
+        "createdAt": "2026-12-22T14:00:54.826Z",
+        "reason": "User confirmed: intentional existing design choices."
+      }
+    ]
+  }
+}

@@ -1,139 +1,95 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0a0c10">
+  <meta name="theme-color" content="#000000">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/static/css/campus-theme.css" rel="stylesheet">
   <link href="/static/css/design-system.css" rel="stylesheet">
+  {% include "route-transitions.html" %}
 </head>
-<body class="d-flex flex-column min-vh-100">
-
-{% block navbar %}
-<nav class="navbar navbar-expand-lg sticky-top" id="mainNavbar">
-  <div class="container">
-    <a class="navbar-brand" href="/">
-      <span class="d-none d-sm-inline">Smart Campus</span><span class="d-sm-none">SCMS</span>
-    </a>
-
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
-            data-bs-target="#mainNav" aria-controls="mainNav"
-            aria-expanded="false" aria-label="Toggle navigation">
-      <span class="navbar-toggler-icon"></span>
+{% from "workspace-icons.html" import icon %}
+{% set role = user.role if user else "" %}
+{% set can_create = workspace_allowed(role, WorkspaceAction.CREATE_COMPLAINT) %}
+{% set can_dashboard = workspace_allowed(role, WorkspaceAction.VIEW_DASHBOARD) %}
+{% set can_rules = workspace_allowed(role, WorkspaceAction.MANAGE_RULES) %}
+{% set can_models = workspace_allowed(role, WorkspaceAction.MANAGE_MODELS) %}
+{% set denied = (active_page == "new_complaint" and not can_create)
+             or (active_page == "dashboard" and not can_dashboard)
+             or (active_page == "admin_rules" and not can_rules)
+             or (active_page == "admin_models" and not can_models) %}
+{% macro nav_link(path, page, label, symbol) %}
+<a href="{{ path }}"{% if active_page == page %} aria-current="{{ 'location' if complaint_id is defined and complaint_id else 'page' }}"{% endif %}>
+  {{ icon(symbol) }} {{ label }}
+</a>
+{% endmacro %}
+<body class="workspace">
+<a class="skip-link" href="#workspace-main">Skip to content</a>
+<header class="workspace-header">
+  <button type="button" class="btn btn-secondary menu-toggle" data-bs-toggle="offcanvas"
+          data-bs-target="#workspace-sidebar" aria-controls="workspace-sidebar" aria-label="Open navigation">{{ icon("menu") }}</button>
+  <a class="workspace-brand mobile-brand" href="/">Smart Campus</a>
+  {% if user %}
+  <div class="dropdown account">
+    <button class="btn account-toggle dropdown-toggle" type="button" data-bs-toggle="dropdown"
+            aria-expanded="false" aria-label="User menu">
+      <span class="account-avatar" aria-hidden="true">{{ user.username[:1]|upper }}</span>
+      <span>{{ user.username }}</span>
     </button>
-
-    <div class="collapse navbar-collapse" id="mainNav">
-      {% if user %}
-      <ul class="navbar-nav me-auto">
-        <li class="nav-item"><a class="nav-link{% if active_page == 'complaints' %} active{% endif %}" href="/complaints">Complaints</a></li>
-        <li class="nav-item"><a class="nav-link{% if active_page == 'new_complaint' %} active{% endif %}" href="/complaints/new">New</a></li>
-        {% if user.role in ['STAFF', 'ADMIN'] %}
-        <li class="nav-item"><a class="nav-link{% if active_page == 'dashboard' %} active{% endif %}" href="/dashboard">Dashboard</a></li>
-        {% endif %}
-        {% if user.role == 'ADMIN' %}
-        <li class="nav-item"><a class="nav-link{% if active_page == 'admin_rules' %} active{% endif %}" href="/admin/rules">Rules</a></li>
-        <li class="nav-item"><a class="nav-link{% if active_page == 'admin_models' %} active{% endif %}" href="/admin/models">Models</a></li>
-        {% endif %}
-      </ul>
-      <ul class="navbar-nav">
-        <li class="nav-item dropdown">
-          <a class="nav-link dropdown-toggle d-flex align-items-center gap-2 py-1" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="User menu">
-            <span class="user-avatar" aria-hidden="true">{{ user.username[:1]|upper }}</span>
-            <span class="d-none d-md-inline fw-medium">{{ user.username }}</span>
-            <span class="role-badge role-{{ user.role|lower }}">{{ user.role }}</span>
-          </a>
-          <ul class="dropdown-menu dropdown-menu-end" style="min-width: 280px;">
-            <li class="dropdown-header px-3 py-3">
-              <div class="d-flex align-items-center gap-3">
-                <span class="user-avatar lg" aria-hidden="true">{{ user.username[:1]|upper }}</span>
-                <div class="flex-grow-1 min-width-0">
-                  <div class="fw-semibold text-truncate">{{ user.full_name }}</div>
-                  <div class="small text-secondary">@{{ user.username }}</div>
-                </div>
-              </div>
-            </li>
-            <li><hr class="dropdown-divider"></li>
-            <li>
-              <div class="px-3 py-2">
-                <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
-                  <span class="role-badge role-{{ user.role|lower }}">{{ user.role }}</span>
-                  {% if user.dept_name %}
-                  <span class="badge bg-light text-secondary border">Dept: {{ user.dept_name }}</span>
-                  {% endif %}
-                </div>
-                {% if user.usn %}
-                <div class="small text-muted mb-1">USN: {{ user.usn }}</div>
-                {% endif %}
-                <div class="small text-muted">Email: {{ user.email }}</div>
-              </div>
-            </li>
-            <li><hr class="dropdown-divider"></li>
-            <li>
-              <a class="dropdown-item d-flex align-items-center gap-2" href="/logout">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                <span>Logout</span>
-              </a>
-            </li>
-          </ul>
-        </li>
-      </ul>
-      {% else %}
-      <ul class="navbar-nav ms-auto">
-        <li class="nav-item"><a class="nav-link" href="/login" id="login-link">Login</a></li>
-        <li class="nav-item"><a class="nav-link" href="/register">Register</a></li>
-      </ul>
-      {% endif %}
+    <div class="dropdown-menu dropdown-menu-end">
+      <div class="account-details">
+        <strong>{{ user.full_name }}</strong>
+        <span>@{{ user.username }}</span>
+        <dl class="workspace-data">
+          <dt>Role</dt><dd>{{ {"ADMIN": "Administrator"}.get(role, role|capitalize) }}</dd>
+          {% if user.dept_name %}<dt>Department</dt><dd>{{ user.dept_name }}</dd>{% endif %}
+          <dt>Email</dt><dd>{{ user.email }}</dd>
+          {% if user.usn %}<dt>USN</dt><dd>{{ user.usn }}</dd>{% endif %}
+        </dl>
+      </div>
+      <a class="dropdown-item" href="/logout">{{ icon("log-out") }} Logout</a>
     </div>
   </div>
-</nav>
-{% endblock %}
+  {% endif %}
+</header>
 
-<main class="container py-3 py-md-4 flex-grow-1">
+<aside class="offcanvas-lg offcanvas-start workspace-sidebar" tabindex="-1" id="workspace-sidebar" aria-label="Navigation">
+  <div class="sidebar-top">
+    <a class="workspace-brand" href="/"><span class="brand-mark" aria-hidden="true">SC</span> Smart Campus</a>
+    <button class="btn-close menu-toggle" data-bs-dismiss="offcanvas" data-bs-target="#workspace-sidebar" aria-label="Close navigation"></button>
+  </div>
+  <nav id="workspace-nav" aria-label="Workspace navigation">
+    <p>Workspace</p>
+    {{ nav_link("/complaints", "complaints", "Complaints", "inbox") }}
+    {% if can_create %}{{ nav_link("/complaints/new", "new_complaint", "New complaint", "plus") }}{% endif %}
+    {% if can_dashboard %}{{ nav_link("/dashboard", "dashboard", "Dashboard", "chart") }}{% endif %}
+    {% if can_rules or can_models %}
+    <p>Administration</p>
+    {% if can_rules %}{{ nav_link("/admin/rules", "admin_rules", "Triage rules", "list-filter") }}{% endif %}
+    {% if can_models %}{{ nav_link("/admin/models", "admin_models", "Model registry", "layers") }}{% endif %}
+    {% endif %}
+  </nav>
+</aside>
+
+<main id="workspace-main" class="workspace-main" tabindex="-1">
+  {% if denied %}
+  <div class="page-header"><h1>Access unavailable</h1></div>
+  <div class="state-panel">
+    <p>Your account doesn’t have access to this page.</p>
+    <a class="btn btn-secondary" href="/complaints">Back to complaints</a>
+  </div>
+  {% else %}
   {% block content %}{% endblock %}
+  {% endif %}
 </main>
-
-<footer class="container py-3 border-top">
-  <small class="d-block text-center text-muted">
-    DBMS CD252IA &middot; 1RV24CS176 &middot; 1RV24CS174
-  </small>
-</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-  // Inject current user for navbar JS and other scripts
   window.currentUser = {{ user|tojson if user else 'null' }};
-  // Inject access token for API calls (from cookie)
   window.accessToken = {{ access_token|tojson if access_token else 'null' }};
-
-  // Navbar scroll handler - using passive listener + requestAnimationFrame for performance
-  const navbar = document.getElementById('mainNavbar');
-  if (navbar) {
-    let ticking = false;
-    window.addEventListener('scroll', () => {
-      if (!ticking) {
-        window.requestAnimationFrame(() => {
-          if (window.scrollY > 20) {
-            navbar.classList.add('scrolled');
-          } else {
-            navbar.classList.remove('scrolled');
-          }
-          ticking = false;
-        });
-        ticking = true;
-      }
-    }, { passive: true });
-  }
-
-  // Prevent default dropdown close on click inside
-  document.querySelectorAll('.dropdown-menu').forEach(menu => {
-    menu.addEventListener('click', (e) => {
-      if (!e.target.closest('a, button')) {
-        e.stopPropagation();
-      }
-    });
-  });
 </script>
-{% block scripts %}{% endblock %}
+{% if not denied %}{% block scripts %}{% endblock %}{% endif %}
 </body>
 </html>

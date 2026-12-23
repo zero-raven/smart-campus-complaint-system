@@ -1,108 +1,78 @@
 {% extends "base.html" %}
+{% from "workspace-icons.html" import icon %}
 {% block title %}New complaint · {{ app_name }}{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-  <div>
-    <h1 class="page-title">Register a complaint</h1>
-    <p class="text-secondary small mb-0">Describe the problem. A category, priority and department are suggested automatically, and you can change any of them before submitting.</p>
+<div class="focused-page">
+  <a class="back-link" href="/complaints">{{ icon("arrow-left") }} Complaints</a>
+  <div class="page-header mt-3">
+    <div><h1>New complaint</h1><p>Tell us what happened and where. Fields marked optional can be left blank.</p></div>
   </div>
+
+  <form id="complaint-form" novalidate>
+    <fieldset id="complaint-fields">
+      <section class="card mb-3">
+        <div class="card-header"><h2>Complaint details</h2></div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label" for="subject">Subject</label>
+            <input class="form-control" id="subject" name="subject" required minlength="5" maxlength="200"
+                   placeholder="e.g. No water in Hostel A" aria-describedby="subject-error subject-count">
+            <div class="invalid-feedback" id="subject-error">Enter a subject of at least 5 characters.</div>
+            <div class="form-text" id="subject-count">0 / 200 characters</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="description">Description</label>
+            <textarea class="form-control" id="description" name="description" rows="5" required minlength="10" maxlength="5000"
+                      aria-describedby="description-error description-help desc-count"></textarea>
+            <div class="invalid-feedback" id="description-error">Enter a description of at least 10 characters.</div>
+            <div class="form-text" id="description-help">Include what you noticed, when it began, and who is affected.</div>
+            <div class="form-text" id="desc-count">0 / 5,000 characters</div>
+          </div>
+          <div class="row g-3">
+            <div class="col-sm-8">
+              <label class="form-label" for="free_location">Location <span class="text-secondary">(optional)</span></label>
+              <input class="form-control" id="free_location" name="free_location" maxlength="160" placeholder="e.g. Hostel A, second floor">
+            </div>
+            <div class="col-sm-4">
+              <label class="form-label" for="channel">Channel</label>
+              <select class="form-select" id="channel" name="channel">
+                <option value="WEB">Web</option><option value="MOBILE">Mobile</option>
+                <option value="KIOSK">Campus kiosk</option><option value="EMAIL">Email</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card mb-3">
+        <div class="card-header"><h2>Photos <span class="text-secondary fw-normal">(optional)</span></h2></div>
+        <div class="card-body">
+          <input type="file" id="photo-input" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.heic,.heif" multiple hidden>
+          <button type="button" class="dropzone" id="dropzone" aria-describedby="photo-limits">
+            {{ icon("upload") }} <strong>Browse or drop photos</strong>
+            <span class="small text-secondary" id="photo-limits">Up to 3 photos, 5 MB each. JPEG, PNG, WebP, GIF or HEIC.</span>
+          </button>
+          <div class="preview-grid" id="preview-grid" role="group" aria-label="Selected photos"></div>
+          <div id="photo-msg" class="mt-2" role="status"></div>
+        </div>
+      </section>
+
+      <section class="card mb-3">
+        <div class="card-header"><h2>Routing suggestion</h2></div>
+        <div class="card-body" id="suggestion-box" role="status">
+          <p class="text-secondary mb-0">Add a description to preview the category, priority, and department.</p>
+        </div>
+      </section>
+
+      <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-primary" type="submit" id="submit-btn">Submit complaint</button>
+        <a class="btn btn-secondary" href="/complaints">Cancel</a>
+      </div>
+    </fieldset>
+  </form>
+  <div id="complaint-msg" class="mt-3" role="status" tabindex="-1"></div>
 </div>
-
-<form id="complaint-form" novalidate>
-  <div class="card mb-4">
-    <div class="card-header">
-      <span class="fw-semibold">Complaint details</span>
-    </div>
-    <div class="card-body">
-      <div class="mb-3">
-        <label class="form-label" for="subject">Subject <span class="text-danger">*</span></label>
-        <input class="form-control" id="subject" name="subject"
-               required minlength="5" maxlength="200"
-               placeholder="Short summary, e.g. Water supply missing in Hostel A">
-        <div class="invalid-feedback">Please give a subject of at least 5 characters.</div>
-        <div class="form-text character-count" data-max="200"><span id="subject-count">0</span>/200 characters</div>
-      </div>
-
-      <div class="mb-3">
-        <label class="form-label" for="description">Description <span class="text-danger">*</span></label>
-        <textarea class="form-control" id="description" name="description"
-                  rows="5" required minlength="10"
-                  placeholder="What is wrong, where exactly, and since when?"></textarea>
-        <div class="form-text">
-          The classifier works best with specifics: what is broken, which block or
-          room, and how long it has been happening.
-        </div>
-        <div class="form-text character-count" data-max="5000"><span id="desc-count">0</span>/5000 characters</div>
-        <div class="invalid-feedback">Please describe the problem in at least 10 characters.</div>
-      </div>
-
-      <div class="row g-3">
-        <div class="col-12 col-md-8">
-          <label class="form-label" for="free_location">Location <span class="text-muted">(optional)</span></label>
-          <input class="form-control" id="free_location" name="free_location"
-                 maxlength="160" placeholder="Hostel Block A, second floor washroom">
-        </div>
-        <div class="col-12 col-md-4">
-          <label class="form-label" for="channel">Channel</label>
-          <select class="form-select" id="channel" name="channel">
-            <option value="WEB" selected>Web</option>
-            <option value="MOBILE">Mobile</option>
-            <option value="KIOSK">Campus kiosk</option>
-            <option value="EMAIL">Email</option>
-          </select>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  {# Photos are optional. Stored in MongoDB GridFS, never processed. #}
-  <div class="card mb-4">
-    <div class="card-header d-flex justify-content-between align-items-center">
-      <span class="fw-semibold">Photos</span>
-      <span class="text-muted small">(optional, up to 3 images · 5 MB each)</span>
-    </div>
-    <div class="card-body">
-      <input type="file" id="photo-input" accept="image/*" multiple hidden>
-
-      <div class="dropzone" id="dropzone" role="button" tabindex="0"
-           aria-label="Choose photos to attach">
-        <div class="fs-1 mb-1" aria-hidden="true">&#128247;</div>
-        <div class="fw-semibold">Tap to add photos</div>
-        <div class="small text-muted">
-          Up to 3 images, 5 MB each. JPEG, PNG, WebP, GIF or HEIC.
-        </div>
-        <div class="small text-muted mt-2">Drag & drop or click to select</div>
-      </div>
-
-      <div class="preview-grid" id="preview-grid" role="list" aria-label="Selected photos"></div>
-      <div id="photo-msg" class="mt-2" aria-live="polite"></div>
-    </div>
-  </div>
-
-  <div id="suggestion-box" class="mb-4" aria-live="polite"></div>
-
-  <div class="d-flex flex-wrap gap-2 mb-4">
-    <button class="btn btn-primary" type="submit" id="submit-btn">
-      <span class="btn-text">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2 svg-icon">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-          <polyline points="14 2 14 8 20 8"/>
-        </svg>
-        Submit complaint
-      </span>
-      <span class="btn-loading d-none"><span class="spinner spinner-sm"></span> Submitting...</span>
-    </button>
-    <a class="btn btn-secondary" href="/complaints">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2 svg-icon">
-        <path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>
-      </svg>
-      Cancel
-    </a>
-  </div>
-</form>
-
-<div id="complaint-msg" aria-live="polite"></div>
 {% endblock %}
 
 {% block scripts %}

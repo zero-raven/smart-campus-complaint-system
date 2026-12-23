@@ -1,0 +1,287 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-22T07:41:20Z",
+  "title": "Design System: Smart Campus",
+  "extensions": {
+    "colorMeta": {
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Black",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(25% 0 0)",
+          "oklch(35% 0 0)",
+          "oklch(45% 0 0)",
+          "oklch(55% 0 0)",
+          "oklch(65% 0 0)",
+          "oklch(80% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Near-black",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(25% 0 0)",
+          "oklch(35% 0 0)",
+          "oklch(45% 0 0)",
+          "oklch(55% 0 0)",
+          "oklch(65% 0 0)",
+          "oklch(80% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "White",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(25% 0 0)",
+          "oklch(35% 0 0)",
+          "oklch(45% 0 0)",
+          "oklch(55% 0 0)",
+          "oklch(65% 0 0)",
+          "oklch(80% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "text-muted": {
+        "role": "neutral",
+        "displayName": "Muted gray",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(25% 0 0)",
+          "oklch(35% 0 0)",
+          "oklch(45% 0 0)",
+          "oklch(55% 0 0)",
+          "oklch(65% 0 0)",
+          "oklch(80% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Panel border",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(25% 0 0)",
+          "oklch(35% 0 0)",
+          "oklch(45% 0 0)",
+          "oklch(55% 0 0)",
+          "oklch(65% 0 0)",
+          "oklch(80% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "control-border": {
+        "role": "neutral",
+        "displayName": "Control border",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(25% 0 0)",
+          "oklch(35% 0 0)",
+          "oklch(45% 0 0)",
+          "oklch(55% 0 0)",
+          "oklch(65% 0 0)",
+          "oklch(80% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "Off-white",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(25% 0 0)",
+          "oklch(35% 0 0)",
+          "oklch(45% 0 0)",
+          "oklch(55% 0 0)",
+          "oklch(65% 0 0)",
+          "oklch(80% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "error": {
+        "role": "error",
+        "displayName": "Pale red",
+        "tonalRamp": [
+          "oklch(15% 0.018 24)",
+          "oklch(25% 0.05 24)",
+          "oklch(35% 0.08 24)",
+          "oklch(45% 0.11 24)",
+          "oklch(55% 0.13 24)",
+          "oklch(65% 0.11 24)",
+          "oklch(80% 0.08 24)",
+          "oklch(95% 0.021 24)"
+        ]
+      },
+      "surface-hover": {
+        "role": "neutral",
+        "displayName": "Hovered workspace surface",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(25% 0 0)",
+          "oklch(35% 0 0)",
+          "oklch(45% 0 0)",
+          "oklch(55% 0 0)",
+          "oklch(65% 0 0)",
+          "oklch(80% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "status-info": {
+        "role": "secondary",
+        "displayName": "Informational status or medium priority",
+        "tonalRamp": [
+          "oklch(15% 0.014 255)",
+          "oklch(25% 0.025 255)",
+          "oklch(35% 0.040 255)",
+          "oklch(45% 0.055 255)",
+          "oklch(55% 0.069 255)",
+          "oklch(65% 0.079 255)",
+          "oklch(80% 0.063 255)",
+          "oklch(95% 0.020 255)"
+        ]
+      },
+      "status-progress": {
+        "role": "secondary",
+        "displayName": "In progress or high priority",
+        "tonalRamp": [
+          "oklch(15% 0.014 78)",
+          "oklch(25% 0.029 78)",
+          "oklch(35% 0.047 78)",
+          "oklch(45% 0.065 78)",
+          "oklch(55% 0.078 78)",
+          "oklch(65% 0.093 78)",
+          "oklch(80% 0.082 78)",
+          "oklch(95% 0.025 78)"
+        ]
+      },
+      "status-completed": {
+        "role": "secondary",
+        "displayName": "Resolved or low priority",
+        "tonalRamp": [
+          "oklch(15% 0.013 152)",
+          "oklch(25% 0.025 152)",
+          "oklch(35% 0.043 152)",
+          "oklch(45% 0.058 152)",
+          "oklch(55% 0.070 152)",
+          "oklch(65% 0.078 152)",
+          "oklch(80% 0.062 152)",
+          "oklch(95% 0.022 152)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "body": {
+        "displayName": "Body",
+        "purpose": "Field and button labels, status, and supporting copy."
+      },
+      "monogram": {
+        "displayName": "Home monogram",
+        "purpose": "Smart Campus mark on authentication."
+      },
+      "headline": {
+        "displayName": "Page heading",
+        "purpose": "Name the current task."
+      }
+    },
+    "breakpoints": [
+      {
+        "name": "mobile",
+        "value": "480px"
+      },
+      {
+        "name": "workspace-summaries",
+        "value": "46rem"
+      },
+      {
+        "name": "workspace-sidebar",
+        "value": "992px"
+      },
+      {
+        "name": "workspace-split",
+        "value": "1200px"
+      }
+    ],
+    "motion": [
+      {
+        "name": "auth-grid-refresh",
+        "value": "40ms",
+        "purpose": "Minimum interval between decorative grid redraws. The grid pauses in hidden tabs and stays static with reduced motion."
+      },
+      {
+        "name": "workspace-account-menu",
+        "value": "120ms",
+        "purpose": "Account dropdown entry and exit. Reduced motion updates the state immediately."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Main action in an account form.",
+      "html": "<button class=\"ds-submit\" type=\"button\">Sign in</button>",
+      "css": ".ds-submit { min-height: 2.75rem; padding: 0.65rem 0.85rem; border: 1px solid var(--campus-primary, #ededed); border-radius: var(--campus-radius-control, 6px); background: var(--campus-primary, #ededed); color: var(--campus-bg, #000); font: 500 0.875rem/1.5 var(--campus-font, Inter, system-ui, sans-serif); cursor: pointer; } .ds-submit:not(:disabled):hover { background: var(--campus-primary-hover, #fff); } .ds-submit:focus-visible { outline: 2px solid var(--campus-text, #fff); outline-offset: 3px; } .ds-submit:disabled { cursor: wait; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Single-line account input.",
+      "html": "<input class=\"ds-field\" aria-label=\"Username or email\" placeholder=\"Username or email\">",
+      "css": ".ds-field { min-height: 2.75rem; padding: 0.65rem 0.85rem; border: 1px solid var(--campus-control-border, #6b6b6b); border-radius: var(--campus-radius-control, 6px); background: var(--campus-bg, #000); color: var(--campus-text, #fff); font: 400 0.875rem/1.5 var(--campus-font, Inter, system-ui, sans-serif); } .ds-field::placeholder { color: var(--campus-muted, #a0a0a0); opacity: 1; } .ds-field:focus-visible { outline: 2px solid var(--campus-text, #fff); outline-offset: 3px; } @media (max-width: 480px) { .ds-field { font-size: 1rem; } }"
+    },
+    {
+      "name": "Auth Panel",
+      "kind": "card",
+      "refersTo": "auth-panel",
+      "description": "Tonal frame for a centered form.",
+      "html": "<section class=\"ds-panel\"><h2>Sign in to Smart Campus</h2><p>Report and track campus issues.</p></section>",
+      "css": ".ds-panel { max-width: 25rem; padding: clamp(1.25rem, 5vw, 2rem); border: 1px solid var(--campus-border, #333); border-radius: var(--campus-radius-panel, 12px); background: var(--campus-surface, #121212); color: var(--campus-text, #fff); text-align: center; font: 400 0.875rem/1.5 var(--campus-font, Inter, system-ui, sans-serif); } .ds-panel h2 { margin: 0; font-size: 1.35rem; line-height: 1.25; font-weight: 600; letter-spacing: -0.025em; } .ds-panel p { margin: 0.4rem 0 0; color: var(--campus-muted, #a0a0a0); }"
+    },
+    {
+      "name": "Home Monogram",
+      "kind": "nav",
+      "refersTo": "home-monogram",
+      "description": "Circular link to the Smart Campus home page.",
+      "html": "<a class=\"ds-monogram\" href=\"/\" aria-label=\"Smart Campus home\">SC</a>",
+      "css": ".ds-monogram { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid var(--campus-border, #333); border-radius: 50%; background: var(--campus-surface, #121212); color: var(--campus-text, #fff); font: 700 1.125rem/1.5 var(--campus-font, Inter, system-ui, sans-serif); text-decoration: none; } .ds-monogram:focus-visible { outline: 2px solid var(--campus-text, #fff); outline-offset: 3px; }"
+    },
+    {
+      "name": "Account Link",
+      "kind": "nav",
+      "refersTo": "auth-link",
+      "description": "Inline navigation to the alternate account action.",
+      "html": "<p class=\"ds-switch\">Don't have an account? <a href=\"/register\">Sign up</a></p>",
+      "css": ".ds-switch { color: var(--campus-muted, #a0a0a0); font: 400 0.875rem/1.5 var(--campus-font, Inter, system-ui, sans-serif); } .ds-switch a { color: var(--campus-text, #fff); font-weight: 500; text-decoration: underline; text-underline-offset: 0.2em; } .ds-switch a:focus-visible { outline: 2px solid var(--campus-text, #fff); outline-offset: 3px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Smart Campus Monochrome",
+    "overview": "Smart Campus uses black backgrounds, near-black surfaces, clear Inter typography, and an off-white primary action. Login and student registration establish the identity. Apply it as each remaining page is redesigned using the shared tokens in campus-theme.css.\n\nThe authentication layouts adapt the visual treatment of Muhammad Asif's Modern Login & Signup reference.",
+    "keyCharacteristics": [
+      "Black canvas and near-black panels defined by fine borders.",
+      "Locally hosted Inter for headings, labels, and controls.",
+      "Off-white action buttons, underlined white links, and muted supporting text.",
+      "A dotted backdrop on authentication, with a static treatment for reduced motion."
+    ],
+    "rules": [
+      "Use locally hosted Inter, flat panels, and compact data rows in the authenticated workspace.",
+      "Show status colors with text labels and horizontal chart bars with accessible count lists.",
+      "Keep feedback next to the affected operation and preserve focus across dialogs."
+    ],
+    "dos": [
+      "Do use the shared Inter font and monochrome tokens on every page redesigned from now on.",
+      "Do use product language and preserve account fields people need, including USN.",
+      "Do make keyboard focus visible and test mobile layout with the local stub preview."
+    ],
+    "donts": [
+      "Don't include DBMS lab references, course codes, or student contributor IDs in user-facing UI.",
+      "Don't offer sign-in providers or policy links the product does not support."
+    ]
+  }
+}
